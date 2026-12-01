@@ -726,7 +726,7 @@ def build_presentation(output_path: Path, golden_ticket_url: str = ""):
     launch_cards = [
         ("STEP 1 · COPILOT LICENSE", "Redeem GitHub Golden Ticket", step1_body),
         ("STEP 2 · CLONE & SIGN IN", "Open Hackathon Tenant", "Repo:\ngithub.com/threadkeeper/ai-immersion-session\n\nTenant: contosopharma.onmicrosoft.com\nUsers: hackuser01 .. hackuser10 (cards provided)\nWorkspaces: ws-pharma-01..10-fabric-iq"),
-        ("STEP 3 · PICK YOUR STREAM", "Build Fabric IQ or Foundry IQ", "• Stream A: stream-a-fabric-iq/\n  Workspace → Lakehouse → Eventhouse → Ontology → Data & Ops Agents\n• Stream B: stream-b-foundry-iq/\n  SOP Index → Foundry IQ KB → Multi-Agent → Guardrails & Evals"),
+        ("STEP 3 · PICK YOUR STREAM", "Fabric IQ · Foundry IQ · Copilot", "• Stream A: stream-a-fabric-iq/\n  Lakehouse → Eventhouse → Ontology → Data & Ops Agents\n• Stream B: stream-b-foundry-iq/\n  SOP Index → Foundry IQ KB → Multi-Agent → Guardrails\n• Stream C: stream-c-copilot-vs-claude/\n  MCPs + Skills (Neon vs Opus) → 5-Slide Deck & Fabric App"),
     ]
     cw = 3.88
     gap = 0.295

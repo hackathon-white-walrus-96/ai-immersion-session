@@ -1,0 +1,31 @@
+<mxfile host="app.diagrams.net" modified="2026-12-01T10:00:00.000Z" agent="Contoso Pharma AI Immersion" version="24.7.17">
+  <diagram id="frontier-team-arch" name="Azure AI Frontier Architecture">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="n1" value="Browser / Developer&#xa;Entra ID User + Copilot" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#13333C;strokeColor=#8FE3E7;fontColor=#F4F1E8;fontStyle=1;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="60" y="180" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="MCP &amp; Agent Skills Layer&#xa;Learn · Draw.io · Work IQ · PPTX" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#164B51;strokeColor=#38A8AE;fontColor=#F4F1E8;fontStyle=1;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="330" y="180" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="Microsoft Fabric &amp; Foundry&#xa;OneLake · Ontology · Agents" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#13333C;strokeColor=#F5B73B;fontColor=#F4F1E8;fontStyle=1;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="630" y="180" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n4" value="Governance &amp; Security&#xa;Entra Agent ID · Agent 365 · Purview" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3B1724;strokeColor=#FF4D6B;fontColor=#FFFFFF;fontStyle=1;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="330" y="330" width="520" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="Multi-Model&#xa;(Neon / Opus)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#8FE3E7;fontColor=#B8CED2;strokeWidth=2;" edge="1" source="n1" target="n2" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="Entra OAuth2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#F5B73B;fontColor=#B8CED2;strokeWidth=2;" edge="1" source="n2" target="n3" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="Policy &amp; Telemetry" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;strokeColor=#FF4D6B;fontColor=#FF4D6B;strokeWidth=2;" edge="1" source="n3" target="n4" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

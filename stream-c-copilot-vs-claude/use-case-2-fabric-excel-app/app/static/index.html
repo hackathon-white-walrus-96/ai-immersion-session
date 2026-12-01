@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contoso Pharma — Fabric Excel-to-App Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    body { background: #0B1F26; color: #F4F1E8; font-family: "Segoe UI", system-ui, sans-serif; }
+    .card { background: #13333C; border: 1px solid #235560; border-radius: 0.75rem; }
+    .badge-GREEN { background: #10B98122; color: #34D399; border: 1px solid #10B98166; }
+    .badge-AMBER { background: #F5B73B22; color: #F5B73B; border: 1px solid #F5B73B66; }
+    .badge-RED   { background: #FF4D6B22; color: #FF4D6B; border: 1px solid #FF4D6B66; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Header -->
+  <header class="border-b border-[#235560] bg-[#07161B] px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <div class="text-xs font-semibold tracking-widest text-[#38A8AE] uppercase">Stream C · Vibe-Coded Microsoft Fabric Web App</div>
+      <h1 class="text-xl font-bold text-[#F4F1E8]">Contoso Pharma — Excel-to-Fabric Capture &amp; Analytics Studio</h1>
+    </div>
+    <div class="flex items-center gap-3">
+      <div id="authBadge" class="text-xs px-3 py-1.5 rounded-full border border-[#235560] bg-[#13333C] text-[#B8CED2]">
+        Not signed in (Local Preview)
+      </div>
+      <button onclick="openAuthModal()" id="authBtn" class="px-4 py-2 text-sm font-semibold rounded-lg bg-[#38A8AE] text-[#0B1F26] hover:bg-[#4FC3C7]">
+        Sign in with Hackathon Tenant (Entra ID)
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-6 space-y-6">
+    <!-- Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex gap-2">
+        <button onclick="showTab('report')" id="tab-report" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#38A8AE] text-[#0B1F26]">Live Report &amp; Analytics</button>
+        <button onclick="showTab('capture')" id="tab-capture" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#13333C] text-[#F4F1E8] border border-[#235560]">+ Capture New Record</button>
+        <button onclick="showTab('fabric')" id="tab-fabric" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#13333C] text-[#F4F1E8] border border-[#235560]">Sync to Microsoft Fabric OneLake</button>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-[#B8CED2]">
+        <span>Source: <strong id="sourceLabel" class="text-[#8FE3E7]">contoso_fleet_depot_operations.xlsx</strong></span>
+        <label class="cursor-pointer px-3 py-1.5 rounded border border-[#38A8AE] text-[#8FE3E7] hover:bg-[#164B51]">
+          Upload .xlsx
+          <input type="file" accept=".xlsx" class="hidden" onchange="uploadExcel(event)" />
+        </label>
+        <a href="/api/export/csv" class="px-3 py-1.5 rounded border border-[#235560] text-[#F4F1E8] hover:bg-[#164B51]">Export CSV</a>
+      </div>
+    </div>
+
+    <!-- REPORT TAB -->
+    <section id="panel-report" class="space-y-6">
+      <!-- KPI Row -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="card p-4">
+          <div class="text-xs uppercase text-[#8FE3E7]">Total Units Handled</div>
+          <div id="kpi-units" class="text-2xl font-bold mt-1">—</div>
+          <div id="kpi-records" class="text-xs text-[#B8CED2] mt-1">0 records</div>
+        </div>
+        <div class="card p-4">
+          <div class="text-xs uppercase text-[#8FE3E7]">Actual vs Planned Spend</div>
+          <div id="kpi-actual" class="text-2xl font-bold mt-1">—</div>
+          <div id="kpi-variance" class="text-xs mt-1">—</div>
+        </div>
+        <div class="card p-4">
+          <div class="text-xs uppercase text-[#8FE3E7]">Avg On-Time Delivery</div>
+          <div id="kpi-ontime" class="text-2xl font-bold mt-1">—</div>
+          <div id="kpi-compliance" class="text-xs text-[#B8CED2] mt-1">Compliance: —</div>
+        </div>
+        <div class="card p-4">
+          <div class="text-xs uppercase text-[#8FE3E7]">Risk Distribution</div>
+          <div id="kpi-risk" class="flex gap-2 mt-2 text-xs font-bold"></div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card p-4 lg:col-span-2">
+          <h2 class="text-sm font-semibold text-[#8FE3E7] mb-3">Planned Budget vs Actual Spend by Branch (USD)</h2>
+          <canvas id="branchChart" height="110"></canvas>
+        </div>
+        <div class="card p-4">
+          <h2 class="text-sm font-semibold text-[#8FE3E7] mb-3">Transformed Risk Tiers</h2>
+          <canvas id="riskChart" height="210"></canvas>
+        </div>
+      </div>
+
+      <!-- Filter + Table -->
+      <div class="card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-sm font-semibold text-[#8FE3E7]">Transformed Operational Records</h2>
+          <div class="flex gap-2">
+            <select id="filterBranch" onchange="loadData()" class="bg-[#0B1F26] border border-[#235560] rounded px-3 py-1.5 text-xs">
+              <option value="">All Branches</option>
+            </select>
+            <select id="filterRisk" onchange="loadData()" class="bg-[#0B1F26] border border-[#235560] rounded px-3 py-1.5 text-xs">
+              <option value="">All Risk Tiers</option>
+              <option value="RED">RED</option>
+              <option value="AMBER">AMBER</option>
+              <option value="GREEN">GREEN</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="text-[#8FE3E7] border-b border-[#235560]">
+              <tr>
+                <th class="py-2 px-2">ID</th>
+                <th class="py-2 px-2">Date</th>
+                <th class="py-2 px-2">Branch</th>
+                <th class="py-2 px-2">Unit / Category</th>
+                <th class="py-2 px-2 text-right">Units</th>
+                <th class="py-2 px-2 text-right">Actual ($)</th>
+                <th class="py-2 px-2 text-right">Var %</th>
+                <th class="py-2 px-2 text-right">On-Time %</th>
+                <th class="py-2 px-2 text-right">Score</th>
+                <th class="py-2 px-2">Risk</th>
+                <th class="py-2 px-2">Captured By</th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody" class="divide-y divide-[#1D444E]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPTURE TAB -->
+    <section id="panel-capture" class="hidden">
+      <div class="card p-6 max-w-3xl">
+        <h2 class="text-lg font-bold text-[#F4F1E8] mb-1">Capture Operational Record</h2>
+        <p class="text-xs text-[#B8CED2] mb-5">Every submission runs automatically through <code>transform.py</code> (joining Branch Targets, calculating Budget Variance, Cost-per-Unit, Compliance Score, and Risk Tier) and stamps your authenticated Entra ID user.</p>
+        <form id="captureForm" onsubmit="submitCapture(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          <div>
+            <label class="block text-xs text-[#8FE3E7] mb-1">Branch / Depot</label>
+            <select id="capBranch" required class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-[#8FE3E7] mb-1">Capture Date</label>
+            <input id="capDate" type="date" required class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#8FE3E7] mb-1">Asset / Fleet Unit ID</label>
+            <input id="capAsset" type="text" value="FLT-HBC-14" required class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#8FE3E7] mb-1">Category</label>
+            <select id="capCategory" class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2">
+              <option>Cold-Chain Fleet</option>
+              <option>Express Van</option>
+              <option>Warehouse Intake</option>
+              <option>Cold Storage Ops</option>
+              <option>Ambient Fleet</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-[#8FE3E7] mb-1">Units Handled</label>
+            <input id="capUnits" type="number" min="1" value="4200" required class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#8FE3E7] mb-1">Planned Budget (USD)</label>
+            <input id="capPlanned" type="number" step="0.01" min="0" value="38000" required class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#8FE3E7] mb-1">Actual Spend (USD)</label>
+            <input id="capActual" type="number" step="0.01" min="0" value="44500" required class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#8FE3E7] mb-1">On-Time Delivery (%)</label>
+            <input id="capOnTime" type="number" step="0.1" min="0" max="100" value="91.2" required class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#8FE3E7] mb-1">Incident / Excursion Count</label>
+            <input id="capIncidents" type="number" min="0" value="2" required class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#8FE3E7] mb-1">Operational Notes</label>
+            <input id="capNotes" type="text" value="Cold-chain compressor fault & backup dispatch" class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2" />
+          </div>
+          <div class="md:col-span-2 flex items-center gap-3 pt-2">
+            <button type="submit" class="px-5 py-2.5 rounded-lg font-semibold bg-[#38A8AE] text-[#0B1F26] hover:bg-[#4FC3C7]">
+              Submit Capture &amp; Run Transformation
+            </button>
+            <span id="captureMsg" class="text-xs text-[#8FE3E7]"></span>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- FABRIC SYNC TAB -->
+    <section id="panel-fabric" class="hidden">
+      <div class="card p-6 max-w-3xl space-y-4">
+        <h2 class="text-lg font-bold text-[#F4F1E8]">Sync Transformed Data to Microsoft Fabric OneLake</h2>
+        <p class="text-xs text-[#B8CED2]">Uploads the live transformed dataset directly into your Microsoft Fabric Lakehouse using the <strong>OneLake DFS REST API</strong> authenticated with your signed-in Entra ID hackathon tenant token.</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          <div>
+            <label class="block text-xs text-[#8FE3E7] mb-1">Fabric Workspace Name</label>
+            <input id="fabWorkspace" type="text" value="ws-pharma-01-fabric-iq" class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#8FE3E7] mb-1">Lakehouse Name</label>
+            <input id="fabLakehouse" type="text" value="Contoso_Pharma_Lakehouse" class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs text-[#8FE3E7] mb-1">Target OneLake Path</label>
+            <input id="fabPath" type="text" value="Files/captured_operations/transformed_operations.csv" class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2" />
+          </div>
+        </div>
+        <button onclick="syncFabric()" class="px-5 py-2.5 rounded-lg font-semibold bg-[#F5B73B] text-[#0B1F26] hover:opacity-90">
+          Sync Transformed Dataset to Fabric OneLake
+        </button>
+        <pre id="syncResult" class="text-xs bg-[#07161B] border border-[#235560] rounded p-3 text-[#8FE3E7] hidden overflow-x-auto"></pre>
+      </div>
+    </section>
+  </main>
+
+  <!-- Entra ID Auth Modal -->
+  <div id="authModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+    <div class="card p-6 max-w-lg w-full space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold">Sign in with Hackathon Tenant (Microsoft Entra ID)</h3>
+        <button onclick="closeAuthModal()" class="text-[#B8CED2] hover:text-white text-xl">&times;</button>
+      </div>
+      <p class="text-xs text-[#B8CED2]">Authenticate with your workshop user (e.g., <code>hackuser01@contosopharma.onmicrosoft.com</code>) to stamp captured rows and push transformed data directly into OneLake.</p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-[#8FE3E7] mb-1">Tenant Domain or Tenant ID (optional if set in .env)</label>
+          <input id="authTenant" type="text" placeholder="contosopharma.onmicrosoft.com" class="w-full bg-[#0B1F26] border border-[#235560] rounded px-3 py-2 text-sm" />
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="startDeviceCode()" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#38A8AE] text-[#0B1F26]">Sign in via Entra Device Code</button>
+          <button onclick="signInCli()" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#164B51] border border-[#38A8AE] text-[#F4F1E8]">Use Active Azure CLI Session</button>
+        </div>
+        <div id="deviceBox" class="hidden bg-[#07161B] border border-[#F5B73B] rounded-lg p-4 space-y-2 text-sm">
+          <div class="text-xs text-[#F5B73B] font-semibold">OPEN IN AN INPRIVATE BROWSER WINDOW:</div>
+          <div>URL: <a id="deviceUrl" href="#" target="_blank" class="underline text-[#8FE3E7] font-semibold"></a></div>
+          <div>Code: <span id="deviceCode" class="text-xl font-mono font-bold tracking-widest text-[#F5B73B]"></span></div>
+          <div id="deviceStatus" class="text-xs text-[#B8CED2]">Waiting for sign-in confirmation...</div>
+        </div>
+        <div id="authError" class="text-xs text-[#FF4D6B] hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let branchChartInstance = null;
+    let riskChartInstance = null;
+    let pollTimer = null;
+
+    function showTab(name) {
+      for (const t of ['report', 'capture', 'fabric']) {
+        document.getElementById('panel-' + t).classList.toggle('hidden', t !== name);
+        const btn = document.getElementById('tab-' + t);
+        if (t === name) {
+          btn.className = 'px-4 py-2 rounded-lg text-sm font-semibold bg-[#38A8AE] text-[#0B1F26]';
+        } else {
+          btn.className = 'px-4 py-2 rounded-lg text-sm font-semibold bg-[#13333C] text-[#F4F1E8] border border-[#235560]';
+        }
+      }
+    }
+
+    function openAuthModal() { document.getElementById('authModal').classList.remove('hidden'); }
+    function closeAuthModal() {
+      document.getElementById('authModal').classList.add('hidden');
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
+
+    async function refreshAuth() {
+      const res = await fetch('/api/auth/status');
+      const a = await res.json();
+      const badge = document.getElementById('authBadge');
+      if (a.default_workspace) document.getElementById('fabWorkspace').value = a.default_workspace;
+      if (a.default_lakehouse) document.getElementById('fabLakehouse').value = a.default_lakehouse;
+      if (a.authenticated) {
+        badge.innerHTML = `<span class="text-[#34D399] font-semibold">● ${a.display_name}</span> <span class="text-[#8FE3E7]">(${a.upn})</span>`;
+        document.getElementById('authBtn').textContent = 'Switch Account';
+      } else {
+        badge.textContent = 'Not signed in (Local Preview)';
+      }
+    }
+
+    async function signInCli() {
+      const err = document.getElementById('authError');
+      err.classList.add('hidden');
+      const res = await fetch('/api/auth/cli', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        err.textContent = data.detail || 'CLI sign-in failed';
+        err.classList.remove('hidden');
+        return;
+      }
+      await refreshAuth();
+      closeAuthModal();
+    }
+
+    async function startDeviceCode() {
+      const err = document.getElementById('authError');
+      err.classList.add('hidden');
+      const tenant = document.getElementById('authTenant').value.trim();
+      const res = await fetch('/api/auth/device-code/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenant }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        err.textContent = data.detail || 'Could not start device code flow';
+        err.classList.remove('hidden');
+        return;
+      }
+      document.getElementById('deviceBox').classList.remove('hidden');
+      const link = document.getElementById('deviceUrl');
+      link.href = data.verification_uri;
+      link.textContent = data.verification_uri;
+      document.getElementById('deviceCode').textContent = data.user_code;
+      document.getElementById('deviceStatus').textContent = 'Waiting for Entra ID sign-in...';
+
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        const pr = await fetch('/api/auth/device-code/status');
+        const ps = await pr.json();
+        if (ps.flow.status === 'completed') {
+          clearInterval(pollTimer);
+          await refreshAuth();
+          closeAuthModal();
+        } else if (ps.flow.status === 'error') {
+          clearInterval(pollTimer);
+          document.getElementById('deviceStatus').textContent = 'Error: ' + ps.flow.error;
+        }
+      }, 2500);
+    }
+
+    async function loadData() {
+      const branch = document.getElementById('filterBranch').value;
+      const risk = document.getElementById('filterRisk').value;
+      const params = new URLSearchParams();
+      if (branch) params.set('branch', branch);
+      if (risk) params.set('risk', risk);
+
+      const res = await fetch('/api/data?' + params.toString());
+      const data = await res.json();
+      document.getElementById('sourceLabel').textContent = data.source_file;
+
+      // Populate branch dropdowns once
+      const fb = document.getElementById('filterBranch');
+      const cb = document.getElementById('capBranch');
+      if (fb.options.length <= 1) {
+        for (const b of data.branches) {
+          fb.add(new Option(b, b));
+          cb.add(new Option(b, b));
+        }
+      }
+
+      const s = data.summary;
+      document.getElementById('kpi-units').textContent = s.total_units.toLocaleString();
+      document.getElementById('kpi-records').textContent = `${s.total_records} transformed records`;
+      document.getElementById('kpi-actual').textContent = '$' + s.total_actual_usd.toLocaleString();
+      const vEl = document.getElementById('kpi-variance');
+      vEl.textContent = `Variance: ${s.net_variance_usd >= 0 ? '+' : ''}$${s.net_variance_usd.toLocaleString()}`;
+      vEl.className = 'text-xs mt-1 ' + (s.net_variance_usd > 0 ? 'text-[#FF4D6B]' : 'text-[#34D399]');
+      document.getElementById('kpi-ontime').textContent = s.avg_on_time_pct + '%';
+      document.getElementById('kpi-compliance').textContent = `Avg Compliance Score: ${s.avg_compliance_score} / 100`;
+      document.getElementById('kpi-risk').innerHTML = `
+        <span class="px-2 py-1 rounded badge-GREEN">GREEN: ${s.risk_counts.GREEN}</span>
+        <span class="px-2 py-1 rounded badge-AMBER">AMBER: ${s.risk_counts.AMBER}</span>
+        <span class="px-2 py-1 rounded badge-RED">RED: ${s.risk_counts.RED}</span>
+      `;
+
+      // Render table
+      const tbody = document.getElementById('recordsBody');
+      tbody.innerHTML = data.records.map(r => `
+        <tr class="hover:bg-[#164B51]/40">
+          <td class="py-2 px-2 font-mono text-[#8FE3E7]">${r.CaptureId}</td>
+          <td class="py-2 px-2">${r.CaptureDate}</td>
+          <td class="py-2 px-2 font-semibold">${r.Branch}</td>
+          <td class="py-2 px-2">${r.AssetUnitId} · <span class="text-[#B8CED2]">${r.Category}</span></td>
+          <td class="py-2 px-2 text-right">${r.UnitsHandled.toLocaleString()}</td>
+          <td class="py-2 px-2 text-right">$${r.ActualSpendUSD.toLocaleString()}</td>
+          <td class="py-2 px-2 text-right ${r.BudgetVariancePct > 5 ? 'text-[#FF4D6B]' : 'text-[#34D399]'}">${r.BudgetVariancePct >= 0 ? '+' : ''}${r.BudgetVariancePct}%</td>
+          <td class="py-2 px-2 text-right">${r.OnTimeDeliveryPct}%</td>
+          <td class="py-2 px-2 text-right font-semibold">${r.ComplianceScore}</td>
+          <td class="py-2 px-2"><span class="px-2 py-0.5 rounded font-bold badge-${r.RiskTier}">${r.RiskTier}</span></td>
+          <td class="py-2 px-2 text-[#B8CED2]">${r.CapturedBy}</td>
+        </tr>
+      `).join('');
+
+      // Render charts
+      const labels = s.by_branch.map(b => b.Branch);
+      const planned = s.by_branch.map(b => b.PlannedUSD);
+      const actual = s.by_branch.map(b => b.ActualUSD);
+
+      if (branchChartInstance) branchChartInstance.destroy();
+      branchChartInstance = new Chart(document.getElementById('branchChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Planned ($)', data: planned, backgroundColor: '#38A8AE' },
+            { label: 'Actual ($)', data: actual, backgroundColor: '#F5B73B' },
+          ],
+        },
+        options: {
+          plugins: { legend: { labels: { color: '#F4F1E8' } } },
+          scales: {
+            x: { ticks: { color: '#B8CED2' }, grid: { color: '#23556044' } },
+            y: { ticks: { color: '#B8CED2' }, grid: { color: '#23556044' } },
+          },
+        },
+      });
+
+      if (riskChartInstance) riskChartInstance.destroy();
+      riskChartInstance = new Chart(document.getElementById('riskChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['GREEN', 'AMBER', 'RED'],
+          datasets: [{ data: [s.risk_counts.GREEN, s.risk_counts.AMBER, s.risk_counts.RED], backgroundColor: ['#34D399', '#F5B73B', '#FF4D6B'], borderWidth: 0 }],
+        },
+        options: { plugins: { legend: { position: 'bottom', labels: { color: '#F4F1E8' } } } },
+      });
+    }
+
+    async function submitCapture(ev) {
+      ev.preventDefault();
+      const body = {
+        Branch: document.getElementById('capBranch').value,
+        CaptureDate: document.getElementById('capDate').value,
+        AssetUnitId: document.getElementById('capAsset').value,
+        Category: document.getElementById('capCategory').value,
+        UnitsHandled: parseInt(document.getElementById('capUnits').value, 10),
+        PlannedBudgetUSD: parseFloat(document.getElementById('capPlanned').value),
+        ActualSpendUSD: parseFloat(document.getElementById('capActual').value),
+        OnTimeDeliveryPct: parseFloat(document.getElementById('capOnTime').value),
+        IncidentCount: parseInt(document.getElementById('capIncidents').value, 10),
+        Notes: document.getElementById('capNotes').value,
+      };
+      const res = await fetch('/api/captures', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('captureMsg').textContent = `Saved ${data.created.CaptureId} → RiskTier: ${data.created.RiskTier} (Score: ${data.created.ComplianceScore})`;
+        await loadData();
+        setTimeout(() => showTab('report'), 900);
+      } else {
+        document.getElementById('captureMsg').textContent = 'Error: ' + (data.detail || 'Validation failed');
+      }
+    }
+
+    async function uploadExcel(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/upload-excel', { method: 'POST', body: fd });
+      if (res.ok) {
+        document.getElementById('filterBranch').innerHTML = '<option value="">All Branches</option>';
+        document.getElementById('capBranch').innerHTML = '';
+        await loadData();
+      } else {
+        const d = await res.json();
+        alert(d.detail || 'Upload failed');
+      }
+    }
+
+    async function syncFabric() {
+      const pre = document.getElementById('syncResult');
+      pre.classList.remove('hidden');
+      pre.textContent = 'Syncing transformed CSV to Microsoft Fabric OneLake...';
+      const res = await fetch('/api/fabric/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workspace_name: document.getElementById('fabWorkspace').value,
+          lakehouse_name: document.getElementById('fabLakehouse').value,
+          target_path: document.getElementById('fabPath').value,
+        }),
+      });
+      const data = await res.json();
+      pre.textContent = JSON.stringify(data, null, 2);
+    }
+
+    document.getElementById('capDate').valueAsDate = new Date();
+    refreshAuth();
+    loadData();
+  </script>
+</body>
+</html>

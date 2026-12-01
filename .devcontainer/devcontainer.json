@@ -9,7 +9,7 @@
       "version": "latest"
     }
   },
-  "postCreateCommand": "pip install --upgrade pip && pip install -r stream-b-foundry-iq/src/requirements.txt",
+  "postCreateCommand": "pip install --upgrade pip && pip install -r stream-b-foundry-iq/src/requirements.txt && pip install -r stream-c-copilot-vs-claude/use-case-2-fabric-excel-app/app/requirements.txt python-pptx",
   "customizations": {
     "vscode": {
       "extensions": [

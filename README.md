@@ -65,6 +65,15 @@ Both streams use an original **Contoso Pharma Manufacturing & Cold-Chain Supply 
 | **Ex 3** | [Multi-Agent Orchestration](./stream-b-foundry-iq/labs/03-multi-agent-orchestration.md) | Run a Supervisor Agent coordinating Cold-Chain, GMP Quality, and Supply Allocation specialists with full citation traces |
 | **Ex 4** | [Observability, Evals & Guardrails](./stream-b-foundry-iq/labs/04-observability-and-guardrails.md) | Validate groundedness, prompt-injection shields, and auditability for regulated pharma AI |
 
+### Stream C — [GitHub Copilot (App & VS Code) vs Claude: MCPs, Skills & Vibe-Coding](./stream-c-copilot-vs-claude/README.md)
+*Evaluate GitHub Copilot head-to-head against Claude (model choice, cost, Gemini 4 Neon vs latest Claude Opus) while wiring MCPs, Skills, a 5-slide team deck, and a vibe-coded Fabric Excel-to-App solution.*
+
+| Lab | Guide | What You Build |
+|---|---|---|
+| **Lab 01** | [Copilot vs Claude, MCPs & Skills](./stream-c-copilot-vs-claude/labs/01-copilot-vs-claude-and-setup.md) | Use GitHub Copilot App/CLI or VS Code, connect **Draw.io**, **Microsoft Learn**, **Context7**, **PowerPoint**, and **Work IQ** MCPs, and run a classic `.claude/skills/` skill natively |
+| **Lab 02** | [Use Case 1 — 5-Slide Frontier Team Deck](./stream-c-copilot-vs-claude/labs/02-use-case-1-frontier-deck.md) | Generate & refine a custom **5-slide `.pptx`** + Draw.io diagram for your own team (benchmarking **Gemini 4 Neon** vs **latest Claude Opus**) |
+| **Lab 03** | [Use Case 2 — Vibe-Code a Fabric Web App From Excel](./stream-c-copilot-vs-claude/labs/03-use-case-2-vibe-code-fabric-app.md) | Turn a multi-sheet operational Excel workbook into an **Entra-authenticated browser app** that captures data, runs transformations, syncs to **Fabric OneLake**, and renders live reports |
+
 ---
 
 ## 🏗️ Facilitator Resources

@@ -52,6 +52,10 @@ Use this checklist to prepare your hackathon tenant, live demos, GitHub Copilot 
   ```
 - [ ] *(Optional)* In [Microsoft Foundry (`ai.azure.com`)](https://ai.azure.com) → **Connected resources**, connect `Contoso_SupplyChain_Data_Agent` so attendees see live Fabric IQ + Foundry IQ federation in the portal UI.
 
+### Stream C — GitHub Copilot (App & VS Code) vs Claude
+- [ ] Verify MCP servers start cleanly in VS Code (`.vscode/mcp.json` → `microsoft-learn`, `drawio`, `context7`, `powerpoint`; plus `workiq` if running on an M365-enabled tenant).
+- [ ] Verify Stream C Use Case 2 starter web app runs locally (`uvicorn server:app --port 8080` in `stream-c-copilot-vs-claude/use-case-2-fabric-excel-app/app`) and test Entra ID sign-in + OneLake sync to your demo workspace.
+
 ---
 
 ## 3. GitHub Copilot Licensing (GitHub Golden Ticket)
