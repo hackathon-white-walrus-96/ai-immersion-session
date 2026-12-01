@@ -717,8 +717,8 @@ def build_presentation(output_path: Path, golden_ticket_url: str = ""):
 
     # 3 Launch Step Cards
     step1_body = (
-        f"1. Scan QR or open Golden Ticket link:\n{golden_ticket_url}\n"
-        "2. Sign in to GitHub & activate Copilot\n"
+        "1. Scan the QR code below (or click the link in Presenter View)\n"
+        "2. Sign in with GitHub to join the workshop org & activate Copilot\n"
         "3. Open Codespaces or VS Code Agent Mode"
         if golden_ticket_url
         else "1. Download VS Code & sign in to GitHub\n2. Open your facilitator's Golden Ticket link to activate GitHub Copilot\n3. Enable Copilot Chat in Agent Mode\n\nGuide: onboarding/01-vscode-and-copilot-setup.md"
@@ -735,28 +735,35 @@ def build_presentation(output_path: Path, golden_ticket_url: str = ""):
         accent = [C_TEAL, C_AMBER, C_CORAL][idx]
         add_rect(s14, cx, 2.85, cw, 3.85, C_CARD_DARK, border_color=accent, border_pt=1.5)
         add_pill(s14, cx + 0.20, 3.05, 2.45, 0.30, k, accent, C_BG_DARK if idx < 2 else C_WHITE, font_size=9.5)
-        add_textbox(s14, cx + 0.20, 3.48, cw - 0.40, 0.40, h, font_size=15, color=C_CREAM, bold=True, font_name=FONT_HEAD)
+        title_box = add_textbox(s14, cx + 0.20, 3.44, cw - 0.40, 0.36, h, font_size=14.5, color=C_CREAM, bold=True, font_name=FONT_HEAD)
         if idx == 0 and golden_ticket_url:
-            add_textbox(s14, cx + 0.20, 3.92, cw - 0.40, 1.35, b, font_size=10.5, color=C_MUTED)
+            title_box.text_frame.paragraphs[0].runs[0].hyperlink.address = golden_ticket_url
+            add_textbox(s14, cx + 0.20, 3.82, cw - 0.40, 0.85, b, font_size=10, color=C_MUTED)
             try:
                 import qrcode
-                qr = qrcode.QRCode(box_size=8, border=2)
+                qr = qrcode.QRCode(
+                    error_correction=qrcode.constants.ERROR_CORRECT_L,
+                    box_size=10,
+                    border=2,
+                )
                 qr.add_data(golden_ticket_url)
                 qr.make(fit=True)
                 img = qr.make_image(fill_color="#0B1F26", back_color="#FFFFFF")
                 buf = io.BytesIO()
                 img.save(buf, format="PNG")
                 buf.seek(0)
-                s14.shapes.add_picture(buf, Inches(cx + 1.24), Inches(5.18), width=Inches(1.40), height=Inches(1.40))
+                s14.shapes.add_picture(buf, Inches(cx + 0.99), Inches(4.70), width=Inches(1.90), height=Inches(1.90))
             except ImportError:
-                add_textbox(s14, cx + 0.20, 5.40, cw - 0.40, 0.90, "(Install qrcode[pil] to auto-embed QR image)", font_size=9.5, color=C_AMBER)
+                add_textbox(s14, cx + 0.20, 5.20, cw - 0.40, 0.90, "(Install qrcode[pil] to auto-embed QR image)", font_size=9.5, color=C_AMBER)
         else:
             add_textbox(s14, cx + 0.20, 3.96, cw - 0.40, 2.55, b, font_size=11.5, color=C_MUTED)
 
     add_footer(s14, 14)
+    notes_extra = f"\n\nPRIVATE GOLDEN TICKET LINK (DO NOT SHARE PUBLICLY): {golden_ticket_url}" if golden_ticket_url else ""
     set_notes(s14, (
         "WRAP-UP & HACKATHON HANDOFF (5 min): Hand out the attendee credential cards (hackuser01..hackuser10) and display the GitHub Golden Ticket QR code / URL. "
         "Capture the CTO & leadership team's top 1–2 candidate workflows for a 60-day Threadlight / Microsoft IQ pilot before closing the room!"
+        + notes_extra
     ))
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
