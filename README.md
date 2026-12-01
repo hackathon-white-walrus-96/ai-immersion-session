@@ -17,15 +17,17 @@ Every topic in **Part A** opens with a **provocative question** (several with no
 
 ---
 
-## 🗓️ Agenda (2-Hour Core Immersion + Extended Hackathon)
+## 🗓️ Agenda (Full Immersion Day · 10:00 – 15:00)
 
-| Block | Time | Focus | Materials |
-|---|---|---|---|
-| **Part A.1** | `00:00 – 00:25` | **The Break-or-Breach Era & The Microsoft IQ Layer** (4 interactive slides: Work IQ, Fabric IQ, Foundry IQ, Web IQ) | [Presentations](./presentations/README.md) |
-| **Part A.2** | `00:25 – 00:55` | **What the Microsoft Frontier Looks Like Right Now** (6 interactive slides: Autopilot, Agent 365 Business Analytics, Project Perception, Copilot Fusion & Review Agent, SRE Agent, Threadlight / Agentic Loop) | [Presentations](./presentations/README.md) |
-| **Part B.1** | `00:55 – 01:25` | **Live Deep Dive — Stream A: Microsoft Fabric IQ** (Workspace → Lakehouse + Eventhouse → Pharma Supply Chain Ontology → Graph GQL → Fabric Data Agent → Operations Agent) | [Stream A: Fabric IQ](./stream-a-fabric-iq/README.md) |
-| **Part B.2** | `01:25 – 01:55` | **Live Deep Dive — Stream B: Microsoft Foundry IQ** (Foundry Project → Azure AI Search Knowledge Base on Pharma SOPs → Fabric Federation → Multi-Agent Supervisor + Specialists → Guardrails & Evals) | [Stream B: Foundry IQ](./stream-b-foundry-iq/README.md) |
-| **Wrap-up** | `01:55 – 02:00` | **Q&A, Hackathon Kickoff & GitHub Golden Ticket Activation** | [Onboarding](./onboarding/01-vscode-and-copilot-setup.md) |
+| Time | Duration | Block | Focus | Materials |
+|---|---|---|---|---|
+| `10:00 – 10:30` | `30 min` | **Part 1 · Frontier Conversation** | Break or Breach · 4 Microsoft IQs · 6 Frontier Technologies *(discussion-first, click-to-reveal)* | [Presentations](./presentations/README.md) |
+| `10:30 – 11:15` | `45 min` | **Stream A · Microsoft Fabric IQ** | Workspace, Lakehouse, Eventhouse, Ontology, Graph GQL, Data & Operations Agents | [Stream A: Fabric IQ](./stream-a-fabric-iq/README.md) |
+| `11:15 – 11:45` | `30 min` | **Morning Break** | Refreshments & GitHub Golden Ticket activation | [Onboarding](./onboarding/01-vscode-and-copilot-setup.md) |
+| `11:45 – 12:40` | `55 min` | **Agentic Loop (Threadlight) ★** | Spec-driven agent delivery, Foundry Hosted Agents, evals & runtime controls *(maximized)* | [Presentations](./presentations/README.md) |
+| `12:40 – 13:35` | `55 min` | **Stream B · Microsoft Foundry IQ ★** | Zero-key Foundry Project, AI Search SOP KB, Fabric Federation, Multi-Agent & Guardrails *(maximized)* | [Stream B: Foundry IQ](./stream-b-foundry-iq/README.md) |
+| `13:35 – 14:05` | `30 min` | **Lunch / Afternoon Break** | Networking & Q&A | — |
+| `14:05 – 15:00` | `55 min` | **Stream C · GitHub Copilot vs Claude ★** | Copilot App & VS Code · MCPs & `.claude/skills/` · Neon vs Opus · 5-Slide Deck & Fabric Excel App *(maximized)* | [Stream C: Copilot vs Claude](./stream-c-copilot-vs-claude/README.md) |
 
 ---
 

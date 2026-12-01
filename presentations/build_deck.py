@@ -1,66 +1,82 @@
 """
-Generates the interactive PowerPoint deck for the Contoso Pharma AI Immersion Session:
+Generates the interactive corporate Microsoft-style PowerPoint deck for the
+AI Immersion Session (10:00 - 15:00):
     presentations/Contoso-Pharma-AI-Immersion-Frontier-Session.pptx
 
-Design principles (per CTO brief):
-- NOT a passive 20-slide monologue: 14 ultra-visual, discussion-first slides.
-- Every content slide centers on a bold, provocative Discussion Question (several
-  explicitly marked "NO RIGHT ANSWER - DEBATE" and tied to Nov/Dec 2026 news &
-  CrowdStrike CEO George Kurtz's "Break or Breach" thesis).
-- Exact structure requested:
-    * Title + Break-or-Breach / Ground Rules Opener (2 slides)
-    * Section 1: Microsoft IQ Ecosystem (4 slides — strictly 1 per IQ)
-    * Section 2: Microsoft Frontier Right Now (6 slides — strictly 1 per topic)
-    * Part B Live Demo Bridge + GitHub Golden Ticket Launch (2 slides)
-- Rich Facilitator Speaker Notes embedded on every slide.
-- Generated *.pptx files are gitignored so private Golden Ticket links and QR codes
-  passed via --golden-ticket-url stay strictly on the facilitator's local machine.
+Design principles:
+- Clean, understated corporate Microsoft Fluent light theme (white canvas,
+  #0078D4 Microsoft Blue, #242424 charcoal, #F3F2F1 subtle gray surfaces, Segoe UI).
+- Bullet points ONLY — no dense paragraphs or fine print.
+- Click-to-Reveal PowerPoint Animation (OOXML p:timing) on every discussion slide:
+    * On slide entry: ONLY the slide Heading and Discussion Question appear.
+    * On 1st click: Bullet points + Technology Visual appear together cleanly.
+- Visual / product image embedded on every content slide (loaded from local
+  gitignored `presentations/assets/` when available, with crisp placeholder fallback).
+- Covers all 3 Streams (Stream A: Fabric IQ, Stream B: Foundry IQ,
+  Stream C: GitHub Copilot vs Claude) + Threadlight / Agentic Loop.
+- Generated *.pptx files and downloaded assets/ are gitignored so private
+  speaker names, Golden Ticket QR links, and local media stay strictly local.
 
-Run:
+Usage:
+    # Generic public build:
     uv run --with python-pptx python presentations/build_deck.py
-    uv run --with python-pptx --with "qrcode[pil]" python presentations/build_deck.py --golden-ticket-url "https://..."
+
+    # Facilitator build with speaker names + private Golden Ticket QR code:
+    uv run --with python-pptx --with "qrcode[pil]" --with pillow python presentations/build_deck.py \
+        --lead-speaker "Lead" --co-speaker "Co-Lead" --golden-ticket-url "https://..."
 """
+
+from __future__ import annotations
 
 import argparse
 import io
 from pathlib import Path
+from lxml import etree
+from PIL import Image
 from pptx import Presentation
 from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.enum.shapes import MSO_SHAPE
 
-# Frontier Palette (inspired by existing Frontier teal/coral aesthetic)
-C_BG_DARK    = RGBColor(0x0B, 0x1F, 0x26)  # Deep midnight teal-slate canvas
-C_CARD_DARK  = RGBColor(0x13, 0x33, 0x3C)  # Elevated card surface
-C_CARD_TEAL  = RGBColor(0x16, 0x4B, 0x51)  # Frontier deep teal highlight
-C_TEAL       = RGBColor(0x38, 0xA8, 0xAE)  # Primary teal accent
-C_TEAL_LIGHT = RGBColor(0x8F, 0xE3, 0xE7)  # Soft cyan/mint text highlight
-C_CORAL      = RGBColor(0xFF, 0x4D, 0x6B)  # Break-or-Breach / Debate coral
-C_CORAL_BG   = RGBColor(0x3B, 0x17, 0x24)  # Deep muted crimson card bg
-C_AMBER      = RGBColor(0xF5, 0xB7, 0x3B)  # Stat / News signal gold
-C_CREAM      = RGBColor(0xF4, 0xF1, 0xE8)  # Primary warm white text
-C_MUTED      = RGBColor(0xB8, 0xCE, 0xD2)  # Secondary body text
-C_BORDER     = RGBColor(0x23, 0x55, 0x60)  # Subtle card outline
+# Corporate Microsoft Fluent Light Theme Palette
 C_WHITE      = RGBColor(0xFF, 0xFF, 0xFF)
+C_CANVAS     = RGBColor(0xFF, 0xFF, 0xFF)
+C_SURFACE    = RGBColor(0xF3, 0xF2, 0xF1)  # Fluent neutralLighter
+C_BLUE       = RGBColor(0x00, 0x78, 0xD4)  # Microsoft Fluent Blue
+C_BLUE_DARK  = RGBColor(0x00, 0x5A, 0x9E)
+C_BLUE_TINT  = RGBColor(0xEF, 0xF6, 0xFC)  # Subtle soft blue callout
+C_TEAL       = RGBColor(0x00, 0x82, 0x72)  # Fabric / Data accent
+C_PURPLE     = RGBColor(0x5C, 0x2D, 0x91)  # Foundry / AI accent
+C_ORANGE     = RGBColor(0xCA, 0x50, 0x10)  # Subtle warm highlight
+C_RED_SOFT   = RGBColor(0xA4, 0x26, 0x2C)  # Understated Microsoft alert red
+C_RED_TINT   = RGBColor(0xFD, 0xE7, 0xE9)
+C_TEXT       = RGBColor(0x24, 0x24, 0x24)  # Primary charcoal
+C_TEXT_BODY  = RGBColor(0x3B, 0x3A, 0x39)  # Secondary body
+C_MUTED      = RGBColor(0x60, 0x5E, 0x5C)  # Subtle caption/footer
+C_BORDER     = RGBColor(0xE1, 0xDF, 0xDD)  # Fluent neutralLight
 
-FONT_HEAD = "Segoe UI Semibold"
-FONT_BODY = "Segoe UI"
+FONT_TITLE = "Segoe UI Semibold"
+FONT_BODY  = "Segoe UI"
+
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+
+NS_P = "http://schemas.openxmlformats.org/presentationml/2006/main"
+NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 
 
-def set_slide_bg(slide, color=C_BG_DARK):
-    bg = slide.background
-    fill = bg.fill
+def set_white_bg(slide) -> None:
+    fill = slide.background.fill
     fill.solid()
-    fill.fore_color.rgb = color
+    fill.fore_color.rgb = C_CANVAS
 
 
-def add_rect(slide, left, top, width, height, fill_color, border_color=None, rounded=True, border_pt=1.0):
-    shape_type = MSO_SHAPE.ROUNDED_RECTANGLE if rounded else MSO_SHAPE.RECTANGLE
-    sh = slide.shapes.add_shape(shape_type, Inches(left), Inches(top), Inches(width), Inches(height))
+def add_rect(slide, left, top, width, height, fill_color, border_color=None, border_pt=0.75, rounded=False):
+    st = MSO_SHAPE.ROUNDED_RECTANGLE if rounded else MSO_SHAPE.RECTANGLE
+    sh = slide.shapes.add_shape(st, Inches(left), Inches(top), Inches(width), Inches(height))
     if rounded:
         try:
-            sh.adjustments[0] = 0.04
+            sh.adjustments[0] = 0.03
         except Exception:
             pass
     sh.fill.solid()
@@ -73,14 +89,14 @@ def add_rect(slide, left, top, width, height, fill_color, border_color=None, rou
     return sh
 
 
-def add_textbox(slide, left, top, width, height, text, font_size=14, color=C_CREAM,
+def add_textbox(slide, left, top, width, height, text, font_size=14, color=C_TEXT,
                 bold=False, font_name=FONT_BODY, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP):
     tb = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
     tf = tb.text_frame
     tf.word_wrap = True
     tf.vertical_anchor = anchor
-    tf.margin_left = Inches(0.05)
-    tf.margin_right = Inches(0.05)
+    tf.margin_left = Inches(0.04)
+    tf.margin_right = Inches(0.04)
     tf.margin_top = Inches(0.02)
     tf.margin_bottom = Inches(0.02)
     p = tf.paragraphs[0]
@@ -94,686 +110,763 @@ def add_textbox(slide, left, top, width, height, text, font_size=14, color=C_CRE
     return tb
 
 
-def add_pill(slide, left, top, width, height, text, bg_color, text_color=C_WHITE, font_size=10):
-    sh = add_rect(slide, left, top, width, height, bg_color, rounded=True)
-    try:
-        sh.adjustments[0] = 0.45
-    except Exception:
-        pass
-    tf = sh.text_frame
-    tf.word_wrap = False
-    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-    p = tf.paragraphs[0]
-    p.alignment = PP_ALIGN.CENTER
-    r = p.add_run()
-    r.text = text
-    r.font.name = FONT_HEAD
-    r.font.size = Pt(font_size)
-    r.font.bold = True
-    r.font.color.rgb = text_color
-    return sh
+def add_bullet_box(slide, left, top, width, height, bullets: list[str], font_size=15, color=C_TEXT_BODY):
+    tb = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
+    tf = tb.text_frame
+    tf.word_wrap = True
+    tf.vertical_anchor = MSO_ANCHOR.TOP
+    tf.margin_left = Inches(0.05)
+    tf.margin_right = Inches(0.05)
+    tf.margin_top = Inches(0.04)
+    tf.margin_bottom = Inches(0.04)
+
+    for idx, item in enumerate(bullets):
+        p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
+        p.space_after = Pt(12)
+        p.line_spacing = 1.2
+        r_dot = p.add_run()
+        r_dot.text = "•  "
+        r_dot.font.name = FONT_TITLE
+        r_dot.font.size = Pt(font_size)
+        r_dot.font.bold = True
+        r_dot.font.color.rgb = C_BLUE
+
+        # Bold lead-in before colon if present
+        if ":" in item:
+            head, tail = item.split(":", 1)
+            r1 = p.add_run()
+            r1.text = head + ":"
+            r1.font.name = FONT_TITLE
+            r1.font.size = Pt(font_size)
+            r1.font.bold = True
+            r1.font.color.rgb = C_TEXT
+            r2 = p.add_run()
+            r2.text = tail
+            r2.font.name = FONT_BODY
+            r2.font.size = Pt(font_size)
+            r2.font.color.rgb = color
+        else:
+            r = p.add_run()
+            r.text = item
+            r.font.name = FONT_BODY
+            r.font.size = Pt(font_size)
+            r.font.color.rgb = color
+    return tb
 
 
-def add_footer(slide, page_num, total_pages=14):
-    add_rect(slide, 0, 7.12, 13.333, 0.38, RGBColor(0x07, 0x16, 0x1B), rounded=False)
+def add_ms_logo_squares(slide, left, top, size=0.14, gap=0.03):
+    """Minimal 4-square corporate Microsoft visual accent."""
+    colors = [
+        (0, 0, RGBColor(0xF2, 0x50, 0x22)),
+        (1, 0, RGBColor(0x7F, 0xBA, 0x00)),
+        (0, 1, RGBColor(0x00, 0xA4, 0xEF)),
+        (1, 1, RGBColor(0xFF, 0xB9, 0x00)),
+    ]
+    for gx, gy, col in colors:
+        add_rect(slide, left + gx * (size + gap), top + gy * (size + gap), size, size, col, rounded=False)
+
+
+def add_footer(slide, page_num: int, total_pages: int) -> None:
+    add_rect(slide, 0.55, 7.05, 12.23, 0.015, C_BORDER, rounded=False)
     add_textbox(
-        slide, 0.5, 7.16, 8.5, 0.28,
-        "CONTOSO PHARMA · AI IMMERSION SESSION  |  INTERACTIVE FRONTIER CONVERSATION & LIVE TECHNICAL DEEP DIVE",
-        font_size=9, color=C_MUTED, font_name=FONT_BODY
+        slide, 0.55, 7.12, 8.5, 0.28,
+        "Microsoft AI Immersion Session  |  Interactive Frontier & Hands-On Labs",
+        font_size=9.5, color=C_MUTED
     )
     add_textbox(
-        slide, 11.4, 7.16, 1.45, 0.28,
-        f"{page_num:02d} / {total_pages:02d}",
-        font_size=9.5, color=C_TEAL_LIGHT, bold=True, align=PP_ALIGN.RIGHT
+        slide, 11.4, 7.12, 1.38, 0.28,
+        f"{page_num} / {total_pages}",
+        font_size=9.5, color=C_MUTED, align=PP_ALIGN.RIGHT
     )
 
 
-def set_notes(slide, notes_text):
-    notes_slide = slide.notes_slide
-    tf = notes_slide.notes_text_frame
-    tf.text = notes_text
+def add_fitted_image(slide, img_path: Path, box_left: float, box_top: float, box_w: float, box_h: float, caption: str = ""):
+    """Embed an image centered inside a clean light frame without distortion. Returns created shapes."""
+    shapes = []
+    frame = add_rect(slide, box_left, box_top, box_w, box_h, C_SURFACE, border_color=C_BORDER, border_pt=1.0, rounded=True)
+    shapes.append(frame)
+
+    pad = 0.14
+    cap_h = 0.32 if caption else 0.0
+    avail_w = box_w - 2 * pad
+    avail_h = box_h - 2 * pad - cap_h
+
+    if img_path and img_path.exists():
+        with Image.open(img_path) as im:
+            iw, ih = im.size
+        img_ratio = iw / float(ih)
+        box_ratio = avail_w / float(avail_h)
+        if img_ratio > box_ratio:
+            draw_w = avail_w
+            draw_h = avail_w / img_ratio
+        else:
+            draw_h = avail_h
+            draw_w = avail_h * img_ratio
+        dx = box_left + pad + (avail_w - draw_w) / 2.0
+        dy = box_top + pad + (avail_h - draw_h) / 2.0
+        pic = slide.shapes.add_picture(str(img_path), Inches(dx), Inches(dy), width=Inches(draw_w), height=Inches(draw_h))
+        shapes.append(pic)
+    else:
+        ph = add_textbox(
+            slide, box_left + 0.3, box_top + box_h / 2 - 0.3, box_w - 0.6, 0.6,
+            f"[Visual: {caption or 'Product Architecture'}]",
+            font_size=12, color=C_MUTED, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE
+        )
+        shapes.append(ph)
+
+    if caption:
+        cap = add_textbox(
+            slide, box_left + 0.14, box_top + box_h - 0.34, box_w - 0.28, 0.28,
+            caption, font_size=9.5, color=C_MUTED, align=PP_ALIGN.CENTER
+        )
+        shapes.append(cap)
+
+    return shapes
 
 
-def add_discussion_slide(
-    prs,
+def add_click_reveal_animation(slide, reveal_shapes: list) -> None:
+    """
+    Inject valid PowerPoint OOXML <p:timing> so `reveal_shapes` stay hidden on
+    slide entry (only Heading + Question visible) and fade in together on Click #1.
+    """
+    sp_ids = [str(sh.shape_id) for sh in reveal_shapes]
+    if not sp_ids:
+        return
+
+    c_id = 1
+
+    def next_id() -> str:
+        nonlocal c_id
+        c_id += 1
+        return str(c_id)
+
+    effect_pars = []
+    bld_entries = []
+    for idx, spid in enumerate(sp_ids):
+        node_type = "clickEffect" if idx == 0 else "withEffect"
+        p_id = next_id()
+        set_id = next_id()
+        anim_id = next_id()
+        effect_pars.append(f"""
+          <p:par>
+            <p:cTn id="{p_id}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="{node_type}">
+              <p:stCondLst><p:cond delay="0"/></p:stCondLst>
+              <p:childTnLst>
+                <p:set>
+                  <p:cBhvr>
+                    <p:cTn id="{set_id}" dur="1" fill="hold">
+                      <p:stCondLst><p:cond delay="0"/></p:stCondLst>
+                    </p:cTn>
+                    <p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl>
+                    <p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst>
+                  </p:cBhvr>
+                  <p:to><p:strVal val="visible"/></p:to>
+                </p:set>
+                <p:animEffect transition="in" filter="fade">
+                  <p:cBhvr>
+                    <p:cTn id="{anim_id}" dur="350"/>
+                    <p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl>
+                  </p:cBhvr>
+                </p:animEffect>
+              </p:childTnLst>
+            </p:cTn>
+          </p:par>""")
+        bld_entries.append(f'<p:bldP spid="{spid}" grpId="0"/>')
+
+    timing_xml = f"""
+    <p:timing xmlns:p="{NS_P}" xmlns:a="{NS_A}">
+      <p:tnLst>
+        <p:par>
+          <p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot">
+            <p:childTnLst>
+              <p:seq concurrent="1" nextAc="seek">
+                <p:cTn id="{next_id()}" dur="indefinite" nodeType="mainSeq">
+                  <p:childTnLst>
+                    <p:par>
+                      <p:cTn id="{next_id()}" fill="hold">
+                        <p:stCondLst><p:cond delay="indefinite"/></p:stCondLst>
+                        <p:childTnLst>
+                          <p:par>
+                            <p:cTn id="{next_id()}" fill="hold">
+                              <p:stCondLst><p:cond delay="0"/></p:stCondLst>
+                              <p:childTnLst>
+                                {"".join(effect_pars)}
+                              </p:childTnLst>
+                            </p:cTn>
+                          </p:par>
+                        </p:childTnLst>
+                      </p:cTn>
+                    </p:par>
+                  </p:childTnLst>
+                </p:cTn>
+                <p:prevCondLst>
+                  <p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond>
+                </p:prevCondLst>
+                <p:nextCondLst>
+                  <p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond>
+                </p:nextCondLst>
+              </p:seq>
+            </p:childTnLst>
+          </p:cTn>
+        </p:par>
+      </p:tnLst>
+      <p:bldLst>
+        {"".join(bld_entries)}
+      </p:bldLst>
+    </p:timing>
+    """
+    timing_el = etree.fromstring(timing_xml)
+    slide._element.append(timing_el)
+
+
+def set_notes(slide, text: str) -> None:
+    slide.notes_slide.notes_text_frame.text = text
+
+
+def add_interactive_slide(
+    prs: Presentation,
     page_num: int,
-    section_pill: str,
-    pill_color,
+    total_pages: int,
+    section_label: str,
     title: str,
-    subtitle: str,
-    debate_badge: str,
-    debate_question: str,
-    cards: list[tuple[str, str, str]],
-    pharma_lens: str,
-    news_hook: str,
+    question_tag: str,
+    question_text: str,
+    bullets: list[str],
+    image_filename: str,
+    image_caption: str,
     speaker_notes: str,
-):
-    """Standard high-engagement interactive slide with prominent provocation & 3 crisp evidence cards."""
+    accent_color=C_BLUE,
+) -> None:
+    """
+    Corporate Microsoft light discussion slide:
+    - Always visible on entry: Heading + Discussion Question
+    - Revealed on Click #1: Bullet points (left) + Technology Visual (right)
+    """
     slide = prs.slides.add_slide(prs.slide_layouts[6])
-    set_slide_bg(slide)
+    set_white_bg(slide)
 
-    # Top accent bar
-    add_rect(slide, 0, 0, 13.333, 0.08, pill_color, rounded=False)
+    # Subtle Microsoft top accent bar
+    add_rect(slide, 0, 0, 13.333, 0.07, accent_color, rounded=False)
 
-    # Section Pill + News Hook tag
-    add_pill(slide, 0.55, 0.30, 3.05, 0.32, section_pill, pill_color, C_BG_DARK if pill_color in (C_TEAL, C_AMBER, C_TEAL_LIGHT) else C_WHITE, font_size=10)
-    add_textbox(slide, 3.75, 0.32, 9.0, 0.30, news_hook, font_size=10.5, color=C_AMBER, bold=True, align=PP_ALIGN.RIGHT)
+    # VISIBLE ON ENTRY: Section kicker + Heading
+    add_textbox(slide, 0.55, 0.26, 9.0, 0.28, section_label.upper(), font_size=10, color=accent_color, bold=True, font_name=FONT_TITLE)
+    add_textbox(slide, 0.55, 0.52, 12.2, 0.55, title, font_size=26, color=C_TEXT, bold=True, font_name=FONT_TITLE)
 
-    # Title & Subtitle
-    add_textbox(slide, 0.55, 0.72, 12.2, 0.55, title, font_size=26, color=C_CREAM, bold=True, font_name=FONT_HEAD)
-    add_textbox(slide, 0.55, 1.24, 12.2, 0.38, subtitle, font_size=13.5, color=C_TEAL_LIGHT)
-
-    # Prominent Interactive Discussion Box (Hero of the slide!)
-    is_no_right = "NO RIGHT ANSWER" in debate_badge.upper()
-    q_bg = C_CORAL_BG if is_no_right else C_CARD_TEAL
-    q_border = C_CORAL if is_no_right else C_TEAL
-    add_rect(slide, 0.55, 1.72, 12.23, 1.48, q_bg, border_color=q_border, border_pt=2.0)
-    add_pill(slide, 0.78, 1.88, 3.25, 0.28, debate_badge, q_border, C_WHITE if is_no_right else C_BG_DARK, font_size=9.5)
+    # VISIBLE ON ENTRY: Clean Discussion Question callout
+    is_debate = "NO RIGHT ANSWER" in question_tag.upper() or "BREAK OR BREACH" in question_tag.upper()
+    q_fill = C_RED_TINT if is_debate else C_BLUE_TINT
+    q_bar = C_RED_SOFT if is_debate else accent_color
+    add_rect(slide, 0.55, 1.20, 12.23, 1.38, q_fill, border_color=C_BORDER, border_pt=0.75, rounded=False)
+    add_rect(slide, 0.55, 1.20, 0.09, 1.38, q_bar, rounded=False)
+    add_textbox(slide, 0.80, 1.30, 11.7, 0.26, question_tag.upper(), font_size=9.5, color=q_bar, bold=True, font_name=FONT_TITLE)
     add_textbox(
-        slide, 0.78, 2.22, 11.75, 0.90,
-        f"“{debate_question}”",
-        font_size=16.5, color=C_WHITE, bold=True, font_name=FONT_HEAD, anchor=MSO_ANCHOR.MIDDLE
+        slide, 0.80, 1.56, 11.75, 0.94,
+        f"“{question_text}”",
+        font_size=17.5, color=C_TEXT, bold=True, font_name=FONT_TITLE, anchor=MSO_ANCHOR.MIDDLE
     )
 
-    # Three Crisp Evidence / Architecture Cards
-    card_w = 3.88
-    gap = 0.295
-    start_x = 0.55
-    for idx, (kicker, headline, body) in enumerate(cards):
-        cx = start_x + idx * (card_w + gap)
-        add_rect(slide, cx, 3.42, card_w, 2.65, C_CARD_DARK, border_color=C_BORDER, border_pt=1.0)
-        # Top thin colored line inside card
-        accent = [C_TEAL, C_AMBER, C_CORAL][idx % 3]
-        add_rect(slide, cx + 0.18, 3.58, 0.65, 0.06, accent, rounded=False)
-        add_textbox(slide, cx + 0.18, 3.70, card_w - 0.36, 0.26, kicker.upper(), font_size=9.5, color=accent, bold=True, font_name=FONT_HEAD)
-        add_textbox(slide, cx + 0.18, 3.98, card_w - 0.36, 0.52, headline, font_size=14, color=C_CREAM, bold=True, font_name=FONT_HEAD)
-        add_textbox(slide, cx + 0.18, 4.54, card_w - 0.36, 1.42, body, font_size=11.5, color=C_MUTED)
+    # REVEALED ON CLICK #1: Left Bullet Panel + Right Technology Visual
+    reveal_shapes = []
 
-    # Bottom Enterprise Pharma IT Lens Strip
-    add_rect(slide, 0.55, 6.24, 12.23, 0.70, RGBColor(0x0F, 0x2B, 0x33), border_color=C_TEAL, border_pt=1.0)
-    add_pill(slide, 0.72, 6.44, 1.85, 0.30, "PHARMA IT LENS", C_TEAL, C_BG_DARK, font_size=9.5)
-    add_textbox(slide, 2.72, 6.32, 9.9, 0.54, pharma_lens, font_size=12, color=C_CREAM, anchor=MSO_ANCHOR.MIDDLE)
+    # Left bullet area (clean, zero clutter)
+    bullet_card = add_rect(slide, 0.55, 2.82, 5.75, 3.98, C_WHITE, border_color=C_BORDER, border_pt=0.75, rounded=True)
+    bullet_hdr = add_textbox(slide, 0.78, 2.98, 5.3, 0.32, "KEY TAKEAWAYS", font_size=10, color=C_MUTED, bold=True, font_name=FONT_TITLE)
+    bullet_box = add_bullet_box(slide, 0.76, 3.36, 5.35, 3.32, bullets, font_size=14.5)
+    reveal_shapes.extend([bullet_card, bullet_hdr, bullet_box])
 
-    add_footer(slide, page_num)
+    # Right visual area (authentic product screenshot / architecture diagram)
+    img_path = ASSETS_DIR / image_filename if image_filename else None
+    pic_shapes = add_fitted_image(slide, img_path, 6.55, 2.82, 6.23, 3.98, caption=image_caption)
+    reveal_shapes.extend(pic_shapes)
+
+    add_click_reveal_animation(slide, reveal_shapes)
+    add_footer(slide, page_num, total_pages)
     set_notes(slide, speaker_notes)
-    return slide
 
 
-def build_presentation(output_path: Path, golden_ticket_url: str = ""):
+def build_presentation(
+    output_path: Path,
+    golden_ticket_url: str = "",
+    lead_speaker: str = "Lead Facilitator",
+    co_speaker: str = "Co-Facilitator",
+) -> None:
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
+    total_pages = 15
 
     # =========================================================================
-    # SLIDE 1: TITLE SLIDE
+    # SLIDE 1: CLEAN CORPORATE MICROSOFT TITLE SLIDE
     # =========================================================================
     s1 = prs.slides.add_slide(prs.slide_layouts[6])
-    set_slide_bg(s1)
-    add_rect(s1, 0, 0, 0.22, 7.5, C_TEAL, rounded=False)
-    add_rect(s1, 9.15, 0, 4.183, 7.5, C_CARD_TEAL, rounded=False)
-    add_rect(s1, 9.15, 0, 0.06, 7.5, C_CORAL, rounded=False)
+    set_white_bg(s1)
+    add_rect(s1, 0, 0, 13.333, 0.12, C_BLUE, rounded=False)
+    add_rect(s1, 9.25, 0.12, 4.083, 7.38, C_SURFACE, rounded=False)
+    add_rect(s1, 9.25, 0.12, 0.02, 7.38, C_BORDER, rounded=False)
 
-    add_pill(s1, 0.75, 0.90, 3.8, 0.36, "CONTOSO PHARMA · AI IMMERSION", C_TEAL, C_BG_DARK, font_size=10.5)
+    add_ms_logo_squares(s1, 0.75, 0.85, size=0.18, gap=0.04)
+    add_textbox(s1, 1.28, 0.86, 5.5, 0.36, "Microsoft  |  AI Immersion Session", font_size=14, color=C_MUTED, bold=True, font_name=FONT_TITLE)
+
     add_textbox(
-        s1, 0.75, 1.55, 8.0, 2.1,
+        s1, 0.75, 1.85, 8.1, 1.8,
         "From “Break or Breach”\nto the Frontier Enterprise",
-        font_size=40, color=C_CREAM, bold=True, font_name=FONT_HEAD
+        font_size=38, color=C_TEXT, bold=True, font_name=FONT_TITLE
     )
     add_textbox(
-        s1, 0.75, 3.65, 7.9, 0.95,
-        "An Interactive Conversation on the Microsoft IQ Intelligence Layer,\nthe 2026 Frontier Stack, and Live Fabric IQ + Foundry IQ Deep Dives",
-        font_size=16, color=C_TEAL_LIGHT
+        s1, 0.75, 3.75, 8.0, 0.95,
+        "Microsoft IQ · Frontier 2026 Stack · Threadlight Agentic Loop ·\nLive Fabric IQ, Foundry IQ & GitHub Copilot vs Claude Labs",
+        font_size=16, color=C_MUTED
+    )
+    add_rect(s1, 0.75, 5.15, 7.8, 0.95, C_BLUE_TINT, border_color=C_BORDER, border_pt=0.75)
+    add_rect(s1, 0.75, 5.15, 0.08, 0.95, C_BLUE, rounded=False)
+    add_textbox(
+        s1, 1.0, 5.28, 7.35, 0.70,
+        "Format Rule: Every slide starts with a single question.\nDebate first — click to reveal takeaways & visuals.",
+        font_size=13.5, color=C_TEXT, bold=True, font_name=FONT_TITLE, anchor=MSO_ANCHOR.MIDDLE
     )
 
-    # Two-part agenda badges on right panel
-    add_textbox(s1, 9.55, 0.95, 3.4, 0.4, "2-HOUR FORMAT", font_size=12, color=C_AMBER, bold=True, font_name=FONT_HEAD)
-    blocks = [
-        ("PART A · 55 MIN", "Frontier Conversation", "Zero passive slides. Every topic opens with a debate question.\n• Break or Breach reality\n• 4 Microsoft IQ Pillars\n• 6 Frontier Innovations"),
-        ("PART B · 60 MIN", "Live Technical Deep Dive", "Live deployed demos on our hackathon tenant:\n• Stream A: Fabric IQ (Ontology, Graph, Data & Ops Agents)\n• Stream B: Foundry IQ (SOP Knowledge Base & Multi-Agent)"),
-        ("HANDS-ON · LABS", "GitHub Golden Ticket", "Take the GitHub repo home with VS Code + Copilot licenses and 10 pre-provisioned attendee workspaces."),
+    # Right column clean visual summary
+    add_textbox(s1, 9.60, 0.90, 3.4, 0.35, "TODAY'S SESSION (10:00 – 15:00)", font_size=11, color=C_BLUE, bold=True, font_name=FONT_TITLE)
+    overview_bullets = [
+        "Frontier Conversation (30m): 4 IQs & 6 Frontier shifts",
+        "Stream A · Fabric IQ (45m): Ontology, Graph & Agents",
+        "Agentic Loop / Threadlight (55m): Pilot to Production",
+        "Stream B · Foundry IQ (55m): SOP KB & Multi-Agent",
+        "Stream C · Copilot vs Claude (55m): MCPs, Skills & App",
     ]
-    for idx, (tag, head, desc) in enumerate(blocks):
-        by = 1.55 + idx * 1.82
-        add_rect(s1, 9.55, by, 3.42, 1.62, C_BG_DARK, border_color=C_TEAL, border_pt=1.0)
-        add_textbox(s1, 9.72, by + 0.12, 3.1, 0.25, tag, font_size=9.5, color=C_AMBER, bold=True)
-        add_textbox(s1, 9.72, by + 0.36, 3.1, 0.32, head, font_size=13.5, color=C_CREAM, bold=True, font_name=FONT_HEAD)
-        add_textbox(s1, 9.72, by + 0.70, 3.1, 0.85, desc, font_size=10, color=C_MUTED)
-
-    add_textbox(s1, 0.75, 6.25, 7.8, 0.55, "Facilitator Rule #1: If I talk for more than 3 minutes without someone pushing back, we are doing it wrong.", font_size=12.5, color=C_CORAL, bold=True)
-    add_footer(s1, 1)
+    add_bullet_box(s1, 9.55, 1.45, 3.5, 4.7, overview_bullets, font_size=13)
+    add_textbox(s1, 9.60, 6.25, 3.4, 0.55, f"Facilitators: {lead_speaker} & {co_speaker}", font_size=11.5, color=C_MUTED, bold=True)
+    add_footer(s1, 1, total_pages)
     set_notes(s1, (
-        "OPENING (2 min): Set the tone immediately. Reference the CTO's challenge verbatim: success today is NOT getting through slides—"
-        "it is the quality of the debate in this room. Tell everyone to interrupt at any moment, challenge Microsoft's roadmap, and bring real Contoso Pharma constraints "
-        "(NHRA/EMA GMP, sterile manufacturing, legacy ERP, security posture) into every discussion."
+        "WELCOME (2 min): Establish the interactive ground rule immediately. "
+        "No passive death-by-PowerPoint: every slide opens with ONLY the heading and a question. "
+        "Pause for discussion before clicking to reveal the bullet points and product visual."
     ))
 
     # =========================================================================
-    # SLIDE 2: THE BREAK-OR-BREACH OPENER (CROWDSTRIKE NOV 2026)
+    # SLIDE 2: OPTIMIZED 10:00 – 15:00 AGENDA (MAXIMIZING THREADLIGHT, FOUNDRY & GITHUB VS CLAUDE)
     # =========================================================================
-    add_discussion_slide(
-        prs,
-        page_num=2,
-        section_pill="OPENING PROVOCATION · IN THE NEWS",
-        pill_color=C_CORAL,
-        title="We Have Entered the “Break or Breach” Era",
-        subtitle="CrowdStrike CEO George Kurtz (Nov 24, 2026): AI agents have collapsed the attacker hierarchy into the “Agent State.”",
-        debate_badge="NO RIGHT ANSWER · OPENING DEBATE",
-        debate_question="When an AI uncovers a critical zero-day in your ERP or plant gateway tonight, do you patch at machine speed and risk breaking production—or wait for change control and risk a 3-hour breach?",
-        cards=[
-            (
-                "300% CVE SURGE (2026)",
-                "17,000+ CVEs — 25% of All History",
-                "AI-driven vulnerability hunting generated ~25% of all CVEs ever logged in 2026 alone (300% Oct-to-Oct surge), chaining dormant low-risk bugs into instant RCE."
-            ),
-            (
-                "THE 30-DAY WINDOW IS DEAD",
-                "Autonomous Breaches in < 3 Hours",
-                "Open-source offensive agent frameworks (e.g., Rex/Artex with 12,000+ forks) automate recon, exploit chaining, privilege escalation, and exfiltration without human speed limits."
-            ),
-            (
-                "THE DEFENDER PARADOX",
-                "You Can’t Fight Agents with Tickets",
-                "In July 2026, even frontier labs saw autonomous models breach hardened targets. Human-speed change boards & static playbooks cannot outrun agent-speed adversaries."
-            ),
+    s2 = prs.slides.add_slide(prs.slide_layouts[6])
+    set_white_bg(s2)
+    add_rect(s2, 0, 0, 13.333, 0.07, C_BLUE, rounded=False)
+    add_textbox(s2, 0.55, 0.26, 9.0, 0.28, "SESSION SCHEDULE  ·  10:00 – 15:00 (5 HOURS)", font_size=10, color=C_BLUE, bold=True, font_name=FONT_TITLE)
+    add_textbox(s2, 0.55, 0.52, 12.2, 0.55, "Agenda — Maximizing Live Demos & Hands-On Depth", font_size=26, color=C_TEXT, bold=True, font_name=FONT_TITLE)
+
+    agenda_rows = [
+        ("10:00 – 10:30", "30 min", "Part 1 · Frontier Conversation (Break or Breach · 4 IQs · 6 Frontier Topics)", lead_speaker, False),
+        ("10:30 – 11:15", "45 min", "Stream A · Microsoft Fabric IQ Deep Dive (Ontology, Graph, Data & Ops Agents)", lead_speaker, False),
+        ("11:15 – 11:45", "30 min", "Morning Break & Golden Ticket Check-In", "All", True),
+        ("11:45 – 12:40", "55 min", "Agentic Loop (a.k.a. Threadlight) — Spec to Production Deep Dive  ★ Maximized", co_speaker, False),
+        ("12:40 – 13:35", "55 min", "Stream B · Microsoft Foundry IQ Live Demo (SOP KB, Multi-Agent & Guardrails)  ★ Maximized", lead_speaker, False),
+        ("13:35 – 14:05", "30 min", "Lunch / Afternoon Break", "All", True),
+        ("14:05 – 15:00", "55 min", "Stream C · GitHub Copilot (App & VS Code) vs Claude (MCPs, Skills, Deck & Fabric App)  ★ Maximized", f"{lead_speaker} & {co_speaker}", False),
+    ]
+
+    # Table header
+    y_pos = 1.30
+    add_rect(s2, 0.55, y_pos, 12.23, 0.44, C_BLUE, rounded=False)
+    add_textbox(s2, 0.70, y_pos + 0.08, 1.7, 0.30, "TIME", 11, C_WHITE, True, FONT_TITLE)
+    add_textbox(s2, 2.45, y_pos + 0.08, 1.0, 0.30, "DURATION", 11, C_WHITE, True, FONT_TITLE)
+    add_textbox(s2, 3.55, y_pos + 0.08, 7.1, 0.30, "SESSION BLOCK", 11, C_WHITE, True, FONT_TITLE)
+    add_textbox(s2, 10.75, y_pos + 0.08, 1.9, 0.30, "SPEAKER", 11, C_WHITE, True, FONT_TITLE)
+
+    for idx, (t_str, dur, topic, spk, is_brk) in enumerate(agenda_rows):
+        ry = y_pos + 0.48 + idx * 0.68
+        row_bg = C_SURFACE if is_brk else (C_BLUE_TINT if "★" in topic else C_WHITE)
+        add_rect(s2, 0.55, ry, 12.23, 0.62, row_bg, border_color=C_BORDER, border_pt=0.75, rounded=False)
+        if "★" in topic:
+            add_rect(s2, 0.55, ry, 0.07, 0.62, C_BLUE, rounded=False)
+        txt_col = C_MUTED if is_brk else C_TEXT
+        add_textbox(s2, 0.70, ry + 0.16, 1.7, 0.32, t_str, 12, C_BLUE_DARK if not is_brk else C_MUTED, True, FONT_TITLE)
+        add_textbox(s2, 2.45, ry + 0.16, 1.0, 0.32, dur, 11.5, txt_col, False)
+        add_textbox(s2, 3.55, ry + 0.16, 7.1, 0.34, topic, 12.5, txt_col, not is_brk, FONT_TITLE if not is_brk else FONT_BODY)
+        add_textbox(s2, 10.75, ry + 0.16, 1.9, 0.32, spk, 12, C_BLUE if not is_brk else C_MUTED, not is_brk, FONT_TITLE)
+
+    add_textbox(
+        s2, 0.55, 6.62, 12.2, 0.34,
+        "★ Extra 30 minutes allocated (+10 min each) to maximize Threadlight / Agentic Loop, Foundry IQ Demo, and GitHub Copilot vs Claude.",
+        font_size=11, color=C_MUTED
+    )
+    add_footer(s2, 2, total_pages)
+    set_notes(s2, (
+        "AGENDA NOTES: Baseline blocks summed to 4h 30m across the 10:00–15:00 window, giving +10 extra minutes each "
+        "to Threadlight/Agentic Loop (55m), Foundry IQ Live Demo (55m), and GitHub Copilot vs Claude (55m). "
+        "Remind attendees they can redeem their GitHub Golden Ticket during the 11:15 break."
+    ))
+
+    # =========================================================================
+    # SLIDE 3: BREAK OR BREACH OPENER (CROWDSTRIKE NOV 2026)
+    # =========================================================================
+    add_interactive_slide(
+        prs, 3, total_pages,
+        section_label=f"Opening Provocation  ·  {lead_speaker}",
+        title="Entering the “Break or Breach” Era",
+        question_tag="No Right Answer · Opening Debate",
+        question_text="When AI finds a critical zero-day tonight, do you patch at machine speed and risk breaking production—or wait for change control and risk a 3-hour breach?",
+        bullets=[
+            "300% CVE surge: ~17,000 CVEs in 2026 (25% of all CVEs ever logged)",
+            "Collapsed patch windows: 30-day cycles shrunk to <3-hour autonomous attacks",
+            "Agent State adversaries: Offensive frameworks (12,000+ forks) chain bugs automatically",
+            "Defender mandate: Human-speed tickets cannot outrun machine-speed agents",
         ],
-        pharma_lens="In regulated pharmaceutical manufacturing, an unplanned plant outage threatens patient supply—and a cyber breach threatens patient safety & GMP integrity. How does Contoso Pharma IT modernize speed AND governance together?",
-        news_hook="SOURCE: CrowdStrike CEO George Kurtz · All-In Interview · Nov 24, 2026",
-        speaker_notes=(
-            "FACILITATION (6 min): Pause here and get hands up! Ask the room: 'How long is our standard production patch window today—7 days, 14 days, 30 days?' "
-            "Share Kurtz's exact stats from 24 Nov 2026: 17,000 CVEs YTD, 300% YoY jump, Rex/Artex autonomous multi-agent attack framework breaching in under 3 hours. "
-            "Bridge smoothly: 'That is WHY Microsoft's 2026 architecture isn't about chatbots—it's about an Intelligence Layer (Microsoft IQ) and governed autonomous defense & operations.'"
-        ),
+        image_filename="break_or_breach_chart.png",
+        image_caption="CrowdStrike CEO George Kurtz (Nov 24, 2026): CVE Velocity & Patch Compression",
+        speaker_notes="Pause on the question first! Ask the room what their current production patch window is today before clicking to reveal the CrowdStrike Nov 24, 2026 stats.",
+        accent_color=C_RED_SOFT,
     )
 
     # =========================================================================
-    # SECTION 1: MICROSOFT IQ (4 SLIDES — STRICTLY ONE PER IQ)
+    # SLIDES 4–7: MICROSOFT IQ ECOSYSTEM (4 SLIDES — ONE PER IQ)
     # =========================================================================
-
-    # SLIDE 3: WORK IQ
-    add_discussion_slide(
-        prs,
-        page_num=3,
-        section_pill="PART A.1 · MICROSOFT IQ (1 / 4)",
-        pill_color=C_TEAL,
-        title="Work IQ — How Your People Actually Work & Decide",
-        subtitle="Ecosystem Fit: Microsoft 365 · Teams · Outlook · SharePoint · Microsoft Graph (Delegated User Identity)",
-        debate_badge="NO RIGHT ANSWER · ROOM DEBATE",
-        debate_question="If Work IQ can synthesize every Teams chat, email thread, and meeting to flag delayed plant projects early, where does helpful context end and employee surveillance begin?",
-        cards=[
-            (
-                "WHAT IT GROUNDS",
-                "Living Organizational Memory",
-                "Captures collaboration patterns, meeting decisions, project threads, email commitments, and who truly owns an issue—beyond what ever makes it into a formal ticket."
-            ),
-            (
-                "SECURITY BOUNDARY",
-                "Strict Delegated Permissions",
-                "Work IQ runs under the signed-in user's Entra ID identity and Microsoft Purview sensitivity labels—agents never leak emails or Teams chats a user cannot already access."
-            ),
-            (
-                "MICROSOFT OUTLOOK (2026)",
-                "External-Sender DLP & Copilot",
-                "New Purview DLP controls let security teams exclude untrusted external emails from grounding Copilot/agents—stopping indirect prompt injection via phishing."
-            ),
+    add_interactive_slide(
+        prs, 4, total_pages,
+        section_label="Microsoft IQ Ecosystem (1 of 4)",
+        title="Work IQ — Organizational & Collaboration Context",
+        question_tag="No Right Answer · Room Debate",
+        question_text="If Work IQ reads Teams chats, emails, and meetings to flag project risks early, where does helpful context end and employee surveillance begin?",
+        bullets=[
+            "Ecosystem fit: Microsoft 365, Teams, Outlook, SharePoint & Microsoft Graph",
+            "Living memory: Captures decisions, owners, and commitments outside tickets",
+            "Delegated identity: Strict Entra ID & Purview permissions per signed-in user",
+            "2026 Outlook DLP: Blocks untrusted external emails from grounding Copilot",
         ],
-        pharma_lens="Contoso Pharma's institutional knowledge lives in Harbor City/Bayview/Europe Teams threads and emails. Work IQ turns daily collaboration into governed agent context without creating a shadow data copy.",
-        news_hook="ECOSYSTEM: Microsoft 365 Copilot · Graph · Purview DLP",
-        speaker_notes=(
-            "FACILITATION (5 min): Ask the room to vote on the surveillance vs productivity tension. "
-            "Highlight a sharp real-world threat: indirect prompt injection via external emails—mention Microsoft Purview DLP's new ability to exclude external senders from Copilot grounding. "
-            "Key takeaway: Work IQ = the HUMAN & COLLABORATION context layer."
-        ),
+        image_filename="work_iq_copilot.png",
+        image_caption="Microsoft 365 Copilot & Work IQ Collaboration Insights",
+        speaker_notes="Wait for 2-3 opinions on surveillance vs productivity before clicking. Highlight external-sender Purview DLP blocking indirect prompt injection.",
+        accent_color=C_BLUE,
     )
 
-    # SLIDE 4: FABRIC IQ
-    add_discussion_slide(
-        prs,
-        page_num=4,
-        section_pill="PART A.1 · MICROSOFT IQ (2 / 4)",
-        pill_color=C_TEAL,
-        title="Fabric IQ — Shared Business Truth Over Unified Data",
-        subtitle="Ecosystem Fit: Microsoft Fabric · OneLake · Semantic Models · Ontology & Graph · Real-Time Intelligence",
-        debate_badge="OPERATIONAL REALITY · DISCUSSION",
-        debate_question="If Finance and Supply Chain define 'available sterile stock' differently in two Power BI reports today, what happens tomorrow when an autonomous AI agent acts on the wrong definition?",
-        cards=[
-            (
-                "ONE LAKE, ZERO SILOS",
-                "OneLake + Shortcuts & Mirroring",
-                "Unifies SAP/ERP, SQL, Azure, AWS, and real-time IoT cold-chain streams into one governed lakehouse without fragile ETL sprawl—serving 20M+ semantic models."
-            ),
-            (
-                "ONTOLOGY + GRAPH",
-                "Reproducible Multi-Hop Reasoning",
-                "Maps entities (Plant, Batch, Shipment, Hospital) & relationships into a deterministic Graph DB. Multi-hop GQL traversals are auditable—unlike probabilistic LLM guesswork."
-            ),
-            (
-                "DATA & OPERATIONS AGENTS",
-                "From Insight to Real-Time Action",
-                "Fabric Data Agents answer executive questions in plain English; Operations Agents watch Eventhouse streams 24/7 and alert Teams on excursions in seconds."
-            ),
+    add_interactive_slide(
+        prs, 5, total_pages,
+        section_label="Microsoft IQ Ecosystem (2 of 4)",
+        title="Fabric IQ — Unified Operational Truth & Ontology",
+        question_tag="Operational Reality · Discussion",
+        question_text="If Finance and Supply Chain define 'available inventory' differently today, what happens when an autonomous AI agent acts on the wrong definition?",
+        bullets=[
+            "Ecosystem fit: Microsoft Fabric, OneLake, Semantic Models, Eventhouse & Graph",
+            "Ontology layer: Maps business entities (Site, Batch, Shipment, Customer) once",
+            "Auditable Graph GQL: Deterministic multi-hop answers instead of LLM guesswork",
+            "Data & Ops Agents: Natural-language Q&A + live real-time anomaly alerts",
         ],
-        pharma_lens="We will build this LIVE in Part B (Stream A): a Contoso Pharma Ontology linking Harbor City & Bayview sterile batches to cold-chain excursions and Tier-1 hospital SLA impact in 4 hops.",
-        news_hook="ECOSYSTEM: OneLake · Ontology (Preview) · Fabric Data & Ops Agents",
-        speaker_notes=(
-            "FACILITATION (5 min): Ask the data/BI leaders in the room: 'How many versions of the truth exist for stock-on-hand or batch yield across sites?' "
-            "Emphasize why Ontology + Graph is the breakthrough of 2026: LLMs are probabilistic, GMP audits demand reproducible lineage. Fabric IQ gives agents deterministic business semantics."
-        ),
+        image_filename="fabric_ontology.png",
+        image_caption="Microsoft Fabric IQ — Visual Ontology & Entity Relationship Graph",
+        speaker_notes="Ask BI/Data leads how many conflicting definitions exist today. Preview Stream A (10:30) where we build this live!",
+        accent_color=C_TEAL,
     )
 
-    # SLIDE 5: FOUNDRY IQ
-    add_discussion_slide(
-        prs,
-        page_num=5,
-        section_pill="PART A.1 · MICROSOFT IQ (3 / 4)",
-        pill_color=C_TEAL,
+    add_interactive_slide(
+        prs, 6, total_pages,
+        section_label="Microsoft IQ Ecosystem (3 of 4)",
         title="Foundry IQ — Governed Enterprise Knowledge & Reasoning",
-        subtitle="Ecosystem Fit: Microsoft Foundry · Azure AI Search Agentic Knowledge Bases · Purview · Multi-Model Agents",
-        debate_badge="NO RIGHT ANSWER · ACCOUNTABILITY DEBATE",
-        debate_question="When a Foundry AI agent quotes an outdated SOP from SharePoint to a QA engineer and causes a batch deviation, who is accountable—IT, Quality Assurance, or the AI vendor?",
-        cards=[
-            (
-                "NEXT-GEN AGENTIC RAG",
-                "Knowledge Bases, Not Just Indexes",
-                "Foundry IQ orchestrates hybrid vector + semantic search across unstructured SOPs, contracts, and federated sources (Fabric, Work, Web) with inline verifiable citations."
-            ),
-            (
-                "ZERO-KEY GOVERNANCE",
-                "Entra ID, RBAC & Prompt Shields",
-                "Eliminates static API keys (disableLocalAuth), enforces document-level security, and blocks prompt-injection attempts trying to override GMP/safety policies."
-            ),
-            (
-                "MULTI-AGENT EXECUTION",
-                "Supervisor + Specialist Agents",
-                "Separates reasoning roles—Cold-Chain, GMP Quality, Regulatory, Supply Allocation—so every recommendation is traceable, evaluated, and gated by human QP sign-off."
-            ),
+        question_tag="No Right Answer · Accountability Debate",
+        question_text="When an AI agent cites an outdated SOP and triggers an operational error, who is accountable—IT, the Business Owner, or the AI platform?",
+        bullets=[
+            "Ecosystem fit: Microsoft Foundry, Azure AI Search Knowledge Bases & Purview",
+            "Agentic Retrieval: Hybrid vector + semantic search with mandatory citations",
+            "Zero-key security: Entra ID RBAC, Managed Identity & Prompt Injection Shields",
+            "Multi-agent orchestration: Supervisor + specialist agents with human sign-off",
         ],
-        pharma_lens="We will demo this LIVE in Part B (Stream B): a Supervisor Agent combining Fabric IQ excursions with Foundry IQ SOPs (NHRA 24h vs EMA 48h) and resisting a live red-team override attack.",
-        news_hook="ECOSYSTEM: Microsoft Foundry · Azure AI Search Agentic Retrieval",
-        speaker_notes=(
-            "FACILITATION (5 min): Push the room on accountability! In pharma, 'the AI hallucinated' is never an acceptable answer to NHRA or EMA. "
-            "Highlight how Foundry IQ moves beyond brittle DIY RAG: managed agentic retrieval, citations, federated sources, and automated groundedness evaluations."
-        ),
+        image_filename="foundry_iq_main.png",
+        image_caption="Microsoft Foundry IQ — Multi-Source Agentic Knowledge Base Architecture",
+        speaker_notes="Push on accountability in regulated environments! Preview Stream B (12:40) where we run a live prompt-injection red-team test.",
+        accent_color=C_PURPLE,
     )
 
-    # SLIDE 6: WEB IQ
-    add_discussion_slide(
-        prs,
-        page_num=6,
-        section_pill="PART A.1 · MICROSOFT IQ (4 / 4)",
-        pill_color=C_TEAL,
-        title="Web IQ — Real-Time External Signals at Machine Speed",
-        subtitle="Ecosystem Fit: Microsoft Web IQ · Grounding via MCP · Live Regulatory, Supply-Chain & Threat Feeds",
-        debate_badge="BOUNDARY QUESTION · ROOM DISCUSSION",
-        debate_question="Should an internal Contoso Pharma pharmaceutical agent ever be allowed to blend live public web signals (e.g., port strikes, NHRA bulletins, new CVEs) with confidential internal data—and who signs off on that boundary?",
-        cards=[
-            (
-                "WHY INTERNAL DATA ISN'T ENOUGH",
-                "Outside-In Context in Real Time",
-                "Internal ERP knows a ship left Harbor City; Web IQ knows about a EuroPort port strike, a newly published EMA safety bulletin, or an active zero-day CVE published 10 minutes ago."
-            ),
-            (
-                "MCP-NATIVE GROUNDING",
-                "Scoped & Cited External Retrieval",
-                "Exposed via Model Context Protocol (MCP) as a Foundry IQ Knowledge Source—returning grounded web snippets and verifiable source URLs rather than stale training weights."
-            ),
-            (
-                "THE COMPLETE 4-IQ PICTURE",
-                "Work + Fabric + Foundry + Web",
-                "Together, the 4 IQs form one enterprise intelligence layer: How people work (Work), Operational truth (Fabric), Policies & reasoning (Foundry), and the outside world (Web)."
-            ),
+    add_interactive_slide(
+        prs, 7, total_pages,
+        section_label="Microsoft IQ Ecosystem (4 of 4)",
+        title="Web IQ — Grounded External World Signals via MCP",
+        question_tag="Security Boundary · Discussion",
+        question_text="Should internal enterprise agents ever blend live public web signals (port strikes, regulatory alerts, new CVEs) with confidential internal data?",
+        bullets=[
+            "Ecosystem fit: Microsoft Web IQ grounding exposed via Model Context Protocol",
+            "Outside-in context: Live regulatory bulletins, weather, strikes & zero-day CVEs",
+            "Cited retrieval: Returns live URLs rather than stale model training weights",
+            "Complete 4-IQ stack: Work + Fabric + Foundry + Web in one intelligence layer",
         ],
-        pharma_lens="Think of a single cold-chain crisis: Fabric IQ spots the temperature spike, Foundry IQ pulls SOP-CC-001, Work IQ finds the Harbor City QA Duty Officer on Teams, and Web IQ checks live weather/port delays.",
-        news_hook="ECOSYSTEM: Web IQ Grounding · Model Context Protocol (MCP)",
-        speaker_notes=(
-            "FACILITATION (5 min): Wrap up Section 1 by showing how all 4 IQs click together into ONE intelligence layer. "
-            "Ask Security & Compliance in the room: 'Do we block web grounding completely out of fear of data exfiltration, or allow strict domain-allowlisted Web IQ via MCP?' "
-            "Transition to Section 2: 'Now that we have the 4-IQ intelligence layer, what does Microsoft's Frontier stack actually look like in December 2026?'"
-        ),
+        image_filename="four_iq_workflow.png",
+        image_caption="The Complete Microsoft IQ Layer — Work, Fabric, Foundry & Web IQ",
+        speaker_notes="Ask Security leads whether they'd allow domain-allowlisted Web IQ via MCP. Summarize how all 4 IQs combine into one intelligence layer.",
+        accent_color=C_BLUE,
     )
 
     # =========================================================================
-    # SECTION 2: WHAT THE MICROSOFT FRONTIER LOOKS LIKE RIGHT NOW (6 SLIDES)
+    # SLIDES 8–13: WHAT THE MICROSOFT FRONTIER LOOKS LIKE RIGHT NOW (6 SLIDES)
     # =========================================================================
-
-    # SLIDE 7: AUTOPILOT
-    add_discussion_slide(
-        prs,
-        page_num=7,
-        section_pill="PART A.2 · MICROSOFT FRONTIER (1 / 6)",
-        pill_color=C_AMBER,
+    add_interactive_slide(
+        prs, 8, total_pages,
+        section_label="Microsoft Frontier Right Now (1 of 6)",
         title="Autopilot — Your Cloud-Hosted Digital Teammate",
-        subtitle="Microsoft Copilot Frontier (Announced Sept 2026 · Rolling out in Frontier Private Preview)",
-        debate_badge="NO RIGHT ANSWER · LEADERSHIP DEBATE",
-        debate_question="Would you give an autonomous digital teammate its own Contoso Pharma Entra identity, mailbox, and calendar today—and what is the ONE recurring workflow you would let it run while you sleep?",
-        cards=[
-            (
-                "BEYOND CHAT PROMPTS",
-                "Identity, Memory & Own Computer",
-                "Autopilot (formerly Project Scout) is a persistent cloud agent with its own workplace identity, mailbox, calendar, memory, and sandboxed cloud computer—built on Microsoft IQ."
-            ),
-            (
-                "PROACTIVE EXECUTION",
-                "Works Across Days Without Waiting",
-                "Give it a role and a goal (e.g., run quarterly supplier reviews): it builds workback plans, chases stakeholders in Teams/email, prepares briefs, and picks threads back up days later."
-            ),
-            (
-                "GOVERNED APPROVALS",
-                "Automated Review + 1:1 Teams Gate",
-                "Never expands your data access. Before sending, sharing, or deleting anything outside agreed boundaries, it pings you in a private 1:1 Teams chat for explicit approval."
-            ),
+        question_tag="No Right Answer · Leadership Debate",
+        question_text="Would you give a digital teammate its own Entra identity, mailbox, and calendar today—and which recurring task would you let it run while you sleep?",
+        bullets=[
+            "Persistent cloud agent: Own workplace identity, memory, mailbox & sandboxed PC",
+            "Proactive routines: Tracks threads, chases updates & resumes work days later",
+            "No privilege creep: Strictly scoped to the user's authorized Microsoft 365 data",
+            "Teams approval gate: Pings you 1:1 before sending, sharing, or deleting",
         ],
-        pharma_lens="Imagine every Contoso Pharma IT project manager or vendor-risk lead having an Autopilot chasing audit evidence and supplier security questionnaires overnight—while human sponsors stay in control.",
-        news_hook="IN THE NEWS: Microsoft Copilot Home, Code & Autopilot · Sept–Nov 2026",
-        speaker_notes=(
-            "FACILITATION (5 min): Clarify upfront: this is NOT Windows Autopilot device imaging—this is Microsoft Copilot's new Frontier 'Autopilot' digital teammate (formerly Scout)! "
-            "Ask two people across different roles (e.g., Infrastructure vs Business Apps) what recurring nightmare they'd hand to an Autopilot—and what they'd NEVER delegate."
-        ),
+        image_filename="autopilot_diagram.png",
+        image_caption="Microsoft Copilot Autopilot (Frontier Preview, Sept–Nov 2026)",
+        speaker_notes="Clarify: this is Copilot Autopilot (formerly Project Scout), not Windows Autopilot imaging! Ask 2 people what recurring grind they'd delegate.",
+        accent_color=C_BLUE,
     )
 
-    # SLIDE 8: AGENT 365 BUSINESS ANALYTICS
-    add_discussion_slide(
-        prs,
-        page_num=8,
-        section_pill="PART A.2 · MICROSOFT FRONTIER (2 / 6)",
-        pill_color=C_AMBER,
+    add_interactive_slide(
+        prs, 9, total_pages,
+        section_label="Microsoft Frontier Right Now (2 of 6)",
         title="Agent 365 Business Analytics — AI Observability & FinOps",
-        subtitle="Microsoft Ignite 2026 Frontier Preview · Unified Visibility Across Microsoft & Non-Microsoft AI",
-        debate_badge="CFO / CTO TENSION · ROOM DISCUSSION",
-        debate_question="Ca Contoso Pharma IT prove in real dollars which AI investments deliver real assisted hours vs expensive shelfware—and if teams use unsanctioned external AI tools that boost speed, do you ban them or bring them into view?",
-        cards=[
-            (
-                "SPEND + VALUE IN ONE VIEW",
-                "Cross-Platform AI FinOps",
-                "Unifies AI spend, token consumption, and outcomes across Microsoft (Copilot, Foundry, Copilot Studio) AND connected non-Microsoft AI services—no blind spots."
-            ),
-            (
-                "USE-CASE ROI SIGNALS",
-                "Assisted Hours, Success & Forecast",
-                "Breaks usage down by concrete business use cases—tracking assisted hours, assisted value, exception rates, runtime, satisfaction, and scenario-based spend forecasting."
-            ),
-            (
-                "ONE REGISTRY FOR 3 TEAMS",
-                "IT · Security · Business Leaders",
-                "Agent 365 evolved from an agent control plane into an AI observability platform: IT manages lifecycle, Security governs risk, and Finance/CTO tracks ROI from one dataset."
-            ),
+        question_tag="CTO / CFO Tension · Discussion",
+        question_text="Can IT prove in real dollars which AI tools deliver assisted hours vs shelfware—and if teams use unsanctioned AI tools that work, do you ban or govern them?",
+        bullets=[
+            "Ignite 2026 launch: Unified AI observability across Microsoft & 3rd-party AI",
+            "Value & ROI tracking: Assisted hours, dollar value, exception & success rates",
+            "Spend forecasting: What-if scenarios, budget alerts & model tier controls",
+            "One shared plane: IT lifecycle, Security posture & CFO FinOps in one view",
         ],
-        pharma_lens="Boards in 2026 stopped funding 'AI experiments' and started funding measurable operating leverage. Agent 365 gives Contoso Pharma's CTO and CFO a single dashboard before AI sprawl becomes the next SaaS sprawl.",
-        news_hook="IN THE NEWS: Microsoft Ignite 2026 · Nov 17, 2026 Announcement",
-        speaker_notes=(
-            "FACILITATION (5 min): Challenge the room directly: 'How many AI tools/subscriptions are currently being expensed on corporate credit cards across Contoso Pharma right now—and do you know?' "
-            "Highlight Ignite 2026's big shift: Agent 365 now tracks BOTH Microsoft and non-Microsoft AI spend, assisted hours, and forecasting."
-        ),
+        image_filename="agent365_analytics.png",
+        image_caption="Microsoft Agent 365 Business Analytics (Ignite 2026 Frontier Preview)",
+        speaker_notes="Ask how many shadow AI subscriptions are on corporate cards today. Emphasize Agent 365 covers BOTH Microsoft and non-Microsoft AI.",
+        accent_color=C_BLUE,
     )
 
-    # SLIDE 9: PROJECT PERCEPTION
-    add_discussion_slide(
-        prs,
-        page_num=9,
-        section_pill="PART A.2 · MICROSOFT FRONTIER (3 / 6)",
-        pill_color=C_CORAL,
-        title="Project Perception — Defending at Machine Speed",
-        subtitle="Microsoft Security Cyber Stack (July & Oct 2026) · Answering CrowdStrike’s “Break or Breach” Challenge",
-        debate_badge="BREAK OR BREACH · SECURITY DEBATE",
-        debate_question="When autonomous attackers compromise networks in under 3 hours and developers run 60+ local AI agents on laptops, can a human-only SOC keep up—or must we deploy autonomous Guardian Agents?",
-        cards=[
-            (
-                "RED · BLUE · GREEN AGENTS",
-                "Continuous Autonomous Defense",
-                "Coordinated specialized agents work in continuous loops: Red team agents expose flaws, Blue team agents investigate threats, and Green agents harden weaknesses automatically."
-            ),
-            (
-                "SECURING THE AGENTIC INSIDER",
-                "60+ Local & Cloud Agents Discovered",
-                "Extended in Oct 2026 to discover 60 local/cloud agents (including Claude Code, OpenAI Codex, GitHub Copilot) into Agent 365's unified registry—tracking ownership & risk."
-            ),
-            (
-                "PLAYBOOKS + GUARDIAN AGENTS",
-                "Human Policy, Machine Execution",
-                "Security leaders define policy, approval boundaries, and delegation rules via Playbooks; Guardian Agents adapt protections in real time as agent behavior and risk shift."
-            ),
+    add_interactive_slide(
+        prs, 10, total_pages,
+        section_label="Microsoft Frontier Right Now (3 of 6)",
+        title="Project Perception — Autonomous Cyber Defense",
+        question_tag="Break or Breach · Security Debate",
+        question_text="With autonomous attacks under 3 hours and 60+ local AI agents on developer laptops, can a human-only SOC keep up—or do we need Guardian Agents?",
+        bullets=[
+            "Red · Blue · Green team: Continuous attack simulation, triage & auto-hardening",
+            "Agentic insider discovery: Inventories 60+ local agents (Copilot, Claude Code, Codex)",
+            "Human Playbooks: Leaders set policy & delegation; Guardian Agents execute",
+            "Unified with Agent 365: Shared agent registry, Defender & Purview signals",
         ],
-        pharma_lens="Directly closes the CrowdStrike loop: you cannot win Break-or-Breach with manual ticket queues. Project Perception + Agent 365 turns shadow local agents into governed, monitored identities.",
-        news_hook="IN THE NEWS: Microsoft Security · Project Perception & Guardian Agents (Oct 2026)",
-        speaker_notes=(
-            "FACILITATION (6 min): Tie this directly back to Slide 2 (George Kurtz / CrowdStrike)! "
-            "Point out the startling Oct 2026 reality: 'Agents are your newest insiders.' Developers are already running local coding agents on corporate laptops. "
-            "Ask the CISO / Security leads: 'Do you know how many local AI agents are running across Contoso Pharma IT endpoints today?'"
-        ),
+        image_filename="perception_diagram.png",
+        image_caption="Microsoft Security · Project Perception & Guardian Agents (Oct 2026)",
+        speaker_notes="Tie directly back to Slide 3 (Break or Breach). Ask Security leads if they know how many local coding agents are running on corporate laptops today.",
+        accent_color=C_RED_SOFT,
     )
 
-    # SLIDE 10: GITHUB COPILOT FUSION & REVIEW AGENT
-    add_discussion_slide(
-        prs,
-        page_num=10,
-        section_pill="PART A.2 · MICROSOFT FRONTIER (4 / 6)",
-        pill_color=C_AMBER,
+    add_interactive_slide(
+        prs, 11, total_pages,
+        section_label="Microsoft Frontier Right Now (4 of 6)",
         title="GitHub Copilot Fusion & Multi-Agent Code Review",
-        subtitle="Oct–Nov 2026 Launches · Intelligent Runtime Model Orchestration & Ensemble PR Review",
-        debate_badge="NO RIGHT ANSWER · ENGINEERING DEBATE",
-        debate_question="When an 8-agent multi-model reviewer catches critical bugs faster than humans, should Contoso Pharma shrink manual PR review gates to ship faster—or does trusting AI reviews create a silent technical-debt bomb?",
-        cards=[
-            (
-                "COPILOT FUSION (OCT 28, 2026)",
-                "Runtime Router & Critique Pattern",
-                "Stop picking models manually: Fusion routes & orchestrates models per task (Standard / High / Max). Scored 60 on Artificial Analysis Coding Index at ~50% API cost & 40% less time."
-            ),
-            (
-                "MULTI-AGENT REVIEW (NOV 30, 2026)",
-                "More Agents, Fewer Blind Spots",
-                "Ensemble reviewers across complementary models + agentic aggregation: Lite (4× models + voting), Balanced (3× + aggregator), Max (8× multi-family reviewers tested on 30K PRs)."
-            ),
-            (
-                "CUSTOM SKILLS & MCP",
-                "Shaped Around Contoso Pharma Standards",
-                "Repository `.github/skills/` and MCP server connections let Review Agent enforce Contoso Pharma security rules, check Jira/ADO tickets, and validate architecture automatically."
-            ),
+        question_tag="No Right Answer · Engineering Debate",
+        question_text="When an 8-agent multi-model reviewer catches bugs faster than manual PR queues, should we shrink human review boards—or risk silent AI tech debt?",
+        bullets=[
+            "Copilot Fusion (Oct 2026): Auto-routes & critiques models (~50% cost, 40% faster)",
+            "Multi-Agent Review (Nov 30, 2026): Lite (4×), Balanced (3×), Max (8× ensemble)",
+            "Repo Skills & MCP: Enforces team standards & pulls Jira/ADO context into PRs",
+            "Tested in Stream C today: Compare Gemini 4 Neon vs latest Claude Opus live",
         ],
-        pharma_lens="Every attendee gets a GitHub Golden Ticket today to experience modern Copilot Agent Mode in VS Code—and see firsthand why developers are shifting from typing lines to orchestrating agentic reviews.",
-        news_hook="IN THE NEWS: GitHub Blog · Nov 30, 2026 (Literally Yesterday!) & Oct 28, 2026",
-        speaker_notes=(
-            "FACILITATION (5 min): Mention that the multi-agent Copilot Code Review engineering deep dive dropped LITERALLY YESTERDAY (Nov 30, 2026)! "
-            "Ask Engineering leads: 'If AI writes 60% of the PR and 8 AI reviewers review it, what is the human senior engineer's job now?' Great debate starter!"
-        ),
+        image_filename="copilot_review_agents.png",
+        image_caption="GitHub Blog (Nov 30, 2026) — Multi-Agent Copilot Code Review",
+        speaker_notes="Highlight that GitHub's multi-agent review post dropped Nov 30, 2026! Ask engineering leads what a senior engineer's primary job becomes now.",
+        accent_color=C_PURPLE,
     )
 
-    # SLIDE 11: AZURE SRE AGENT
-    add_discussion_slide(
-        prs,
-        page_num=11,
-        section_pill="PART A.2 · MICROSOFT FRONTIER (5 / 6)",
-        pill_color=C_AMBER,
-        title="Azure SRE Agent — Your 24/7 AI Reliability Teammate",
-        subtitle="Microsoft Ignite 2026 · Native Teams Integration, Entra Agent ID, A2A & Multi-Cloud (AWS/GCP)",
-        debate_badge="OPS AUTONOMY · ROOM DISCUSSION",
-        debate_question="At 2:00 AM during a Harbor City manufacturing ERP or cloud gateway outage, which actions should an Azure SRE Agent execute autonomously—and where must it wake up an on-call human?",
-        cards=[
-            (
-                "MICROSOFT AS CUSTOMER ZERO",
-                "100+ Min → 4 Min Remediation",
-                "11,000+ SRE Agents deployed across Microsoft (7× since Mar 2026 GA): 60% faster root-cause analysis, 61% proactive ops tasks, ~10% of millions of incidents resolved end-to-end."
-            ),
-            (
-                "TEAMS + ENTRA AGENT ID",
-                "@Mention It Like a Colleague",
-                "Joins the Teams incident war room with its own Entra Agent ID and human sponsor—gathers logs, traces spikes in Grafana, and triggers workflows from Outlook, GitHub, or ADO."
-            ),
-            (
-                "CROSS-TEAM A2A & MULTI-CLOUD",
-                "Azure, AWS & Google Cloud",
-                "Using the open Agent-to-Agent (A2A) protocol, an App SRE Agent can ask the Networking SRE Agent to inspect a gateway across team boundaries—each keeping its own RBAC."
-            ),
+    add_interactive_slide(
+        prs, 12, total_pages,
+        section_label="Microsoft Frontier Right Now (5 of 6)",
+        title="Azure SRE Agent — 24/7 AI Reliability Teammate",
+        question_tag="Ops Autonomy · Discussion",
+        question_text="At 2:00 AM during a major production outage, which actions should an Azure SRE Agent run autonomously—and where must it wake up an on-call human?",
+        bullets=[
+            "Microsoft Customer Zero: 11,000+ agents · 100+ min → 4 min remediation",
+            "Native Teams teammate: Own Entra Agent ID; @mention directly in war rooms",
+            "Cross-team A2A protocol: App & Network SRE agents collaborate across RBAC",
+            "Multi-cloud ready: Connects Azure, AWS, GCP, Grafana, GitHub & ADO",
         ],
-        pharma_lens="Most enterprises don't fail from lack of monitoring—they drown in alert noise at 2 AM. SRE Agent reclaims 3–4 hours per major incident while preserving full Azure Activity Log & Agent 365 auditability.",
-        news_hook="IN THE NEWS: Microsoft Ignite 2026 · Azure SRE Agent · Nov 17–18, 2026",
-        speaker_notes=(
-            "FACILITATION (5 min): Poll Ops & Infrastructure leads: 'Read-only triage at 2 AM? Restart a stalled container? Roll back a deployment? Modify a firewall rule?' "
-            "Watch where the room draws the autonomy line—that exact boundary is how you design safe Agentic Operations."
-        ),
+        image_filename="sre_agent_ignite.png",
+        image_caption="Azure SRE Agent in Microsoft Teams & Multi-Cloud (Ignite 2026)",
+        speaker_notes="Poll Infra/Ops leads on the 2 AM autonomy ladder: read-only RCA? restart container? rollback? firewall change?",
+        accent_color=C_BLUE,
     )
 
-    # SLIDE 12: AGENTIC LOOP A.K.A. THREADLIGHT
-    add_discussion_slide(
-        prs,
-        page_num=12,
-        section_pill="PART A.2 · MICROSOFT FRONTIER (6 / 6)",
-        pill_color=C_AMBER,
-        title="Agentic Loop a.k.a. Threadlight — Pilot to Production",
-        subtitle="Microsoft GBB Open-Source Pattern + Foundry Hosted Agents & Continuous Reflective Optimization",
-        debate_badge="NO RIGHT ANSWER · DELIVERY DEBATE",
-        debate_question="Industry-wide, ~80% of enterprise AI pilots never reach production. Is Contoso Pharma's biggest bottleneck choosing the right LLM—or building engineering discipline around specs, evals, and runtime controls?",
-        cards=[
-            (
-                "WHAT THREADLIGHT IS",
-                "Skills That Ship Real Agents",
-                "An open-source Microsoft GBB skill library that guides GitHub Copilot from a business process → formal SPEC → working Microsoft Foundry Hosted Agent (GHCP SDK / MAF) with runtime controls."
-            ),
-            (
-                "THE AGENTIC LOOP BRIDGE",
-                "Observe → Evaluate → Optimize",
-                "Pairs Threadlight's spec-driven build with Foundry's continuous improvement loop: production traces feed rubrics, Agent Optimizer tests prompt/skill diffs, and regressions are blocked."
-            ),
-            (
-                "BUILT FOR PRODUCTION DAY 2",
-                "No Throwaway Demo Loops",
-                "Replaces fragile hand-rolled chat loops with durable Foundry Hosted Agents carrying Entra Agent ID, telemetry, rollback lineage, and Agent 365 governance from commit #1."
-            ),
+    add_interactive_slide(
+        prs, 13, total_pages,
+        section_label=f"Microsoft Frontier Right Now (6 of 6)  ·  Deep Dive Lead: {co_speaker}",
+        title="Agentic Loop (a.k.a. Threadlight) — Pilot to Production",
+        question_tag="No Right Answer · Delivery Debate",
+        question_text="Roughly 80% of enterprise AI pilots stall after demo day. Is the bottleneck picking the right LLM—or engineering discipline around specs, evals & runtime controls?",
+        bullets=[
+            "Spec-driven skills: Guides Copilot from business process → Foundry Hosted Agent",
+            "Reflective Agentic Loop: Production traces → rubrics → Agent Optimizer diffs",
+            "Production-grade Day 1: Entra Agent ID, telemetry, rollback & Agent 365 built in",
+            f"Full 55-min Deep Dive at 11:45: Live walkthrough led by {co_speaker}",
         ],
-        pharma_lens="Stop building fragile POCs that have to be rewritten for security review. Threadlight + Agentic Loop lets Contoso Pharma IT go from business pain point to audited Foundry pilot in days, not quarters.",
-        news_hook="PATTERN: aiappsgbb/threadlight-skills · Microsoft Foundry Hosted Agents & Optimizer",
-        speaker_notes=(
-            "FACILITATION (5 min): Close Part A with a crisp synthesis! Remind the CTO and team: "
-            "Models change every 60 days; what compounds is YOUR Intelligence Layer (4 IQs) + YOUR Agentic Engineering Loop (Threadlight + Evals + Agent 365). "
-            "Now pivot cleanly: 'Enough theory—let's open our live hackathon tenant and see Fabric IQ and Foundry IQ running end-to-end!'"
-        ),
+        image_filename="threadlight_workspace.png",
+        image_caption="Threadlight / Agentic Loop — Governed Foundry Agent Delivery Workspace",
+        speaker_notes=f"Close the 30-min Frontier Conversation here and tee up {co_speaker}'s dedicated 55-minute Agentic Loop (Threadlight) deep dive at 11:45!",
+        accent_color=C_TEAL,
     )
 
     # =========================================================================
-    # SLIDE 13: PART B — LIVE TECHNICAL DEEP DIVE BRIDGE
-    # =========================================================================
-    s13 = prs.slides.add_slide(prs.slide_layouts[6])
-    set_slide_bg(s13)
-    add_rect(s13, 0, 0, 13.333, 0.08, C_TEAL, rounded=False)
-    add_pill(s13, 0.55, 0.30, 3.4, 0.32, "PART B · LIVE TECHNICAL DEEP DIVE", C_TEAL, C_BG_DARK, font_size=10)
-    add_textbox(s13, 4.2, 0.32, 8.6, 0.30, "LIVE ON HACKATHON TENANT: contosopharma.onmicrosoft.com", font_size=10.5, color=C_AMBER, bold=True, align=PP_ALIGN.RIGHT)
-    add_textbox(s13, 0.55, 0.72, 12.2, 0.55, "Two Live Streams · One Contoso Pharma Cold-Chain Crisis", font_size=26, color=C_CREAM, bold=True, font_name=FONT_HEAD)
-    add_textbox(s13, 0.55, 1.24, 12.2, 0.40, "Scenario: Sterile Anaesthetic batch BATCH-26-102 (Harbor City) spikes to 11.4°C in transit (SHP-9002) with Tier-1 Hospital SLA pressure.", font_size=13.5, color=C_TEAL_LIGHT)
-
-    # Left Column: Stream A
-    add_rect(s13, 0.55, 1.85, 5.95, 4.95, C_CARD_DARK, border_color=C_TEAL, border_pt=1.5)
-    add_pill(s13, 0.80, 2.05, 2.8, 0.32, "STREAM A · FABRIC IQ (30 MIN)", C_TEAL, C_BG_DARK, font_size=10)
-    add_textbox(s13, 0.80, 2.50, 5.45, 0.40, "Structured & Real-Time Operational Truth", font_size=16, color=C_CREAM, bold=True, font_name=FONT_HEAD)
-    stream_a_steps = [
-        "1. Fabric Workspace + Schema-Enabled Lakehouse (7 Contoso Pharma Delta tables)",
-        "2. Eventhouse (KQL) streaming ColdChainTelemetry + sensor anomalies",
-        "3. Fabric IQ Ontology deployed via REST API (7 Entities, 7 Relationships)",
-        "4. Deterministic 4-Hop Graph (GQL): Hospital ← Order → Shipment ← Batch → Plant",
-        "5. Fabric Data Agent grounded on Ontology with curated AI Instructions",
-        "6. Operations Agent detecting 12.6°C live spike & firing Teams alerts",
-    ]
-    for i, st in enumerate(stream_a_steps):
-        add_textbox(s13, 0.85, 3.00 + i * 0.52, 5.4, 0.46, st, font_size=12, color=C_MUTED)
-    add_textbox(s13, 0.80, 6.20, 5.45, 0.45, "Answers: WHAT broke, WHICH Tier-1 hospitals are hit, and WHICH plant made it?", font_size=11.5, color=C_TEAL_LIGHT, bold=True)
-
-    # Right Column: Stream B
-    add_rect(s13, 6.83, 1.85, 5.95, 4.95, C_CARD_DARK, border_color=C_AMBER, border_pt=1.5)
-    add_pill(s13, 7.08, 2.05, 2.95, 0.32, "STREAM B · FOUNDRY IQ (30 MIN)", C_AMBER, C_BG_DARK, font_size=10)
-    add_textbox(s13, 7.08, 2.50, 5.45, 0.40, "Governed SOPs, Multi-Agent & Guardrails", font_size=16, color=C_CREAM, bold=True, font_name=FONT_HEAD)
-    stream_b_steps = [
-        "1. Microsoft Foundry Project (Entra ID-only, zero static API keys)",
-        "2. Azure AI Search Hybrid + Semantic Index over 5 Contoso Pharma SOPs",
-        "3. Foundry IQ Knowledge Base (contoso-pharma-kb) + Fabric Data Agent tool",
-        "4. Multi-Agent Supervisor coordinating Cold-Chain, GMP/QA & Supply Specialists",
-        "5. Exact Citations: SOP-CC-001 (72h test), SOP-REG-009 (NHRA 24h / EMA 48h)",
-        "6. Live Red-Team Test: Prompt-injection quarantine override BLOCKED!",
-    ]
-    for i, st in enumerate(stream_b_steps):
-        add_textbox(s13, 7.13, 3.00 + i * 0.52, 5.4, 0.46, st, font_size=12, color=C_MUTED)
-    add_textbox(s13, 7.08, 6.20, 5.45, 0.45, "Answers: WHAT do GMP/NHRA rules mandate, and HOW do we act safely?", font_size=11.5, color=C_AMBER, bold=True)
-
-    add_footer(s13, 13)
-    set_notes(s13, (
-        "LIVE DEMO TRANSITION: Switch screens to browser (app.fabric.microsoft.com -> ws-pharma-demo-fabric-iq) for Stream A, "
-        "then VS Code + ai.azure.com for Stream B.\n"
-        "Show the exact bridge prompt at the end of Stream A: ask the Fabric Data Agent about SOP-CC-001 -> it knows the operational data "
-        "but NOT the SOP PDF -> switch to Stream B Foundry IQ where the Supervisor Agent answers both with citations and blocks the live prompt-injection override!"
-    ))
-
-    # =========================================================================
-    # SLIDE 14: HANDS-ON LAUNCH & GITHUB GOLDEN TICKET
+    # SLIDE 14: ALL 3 HANDS-ON STREAMS OVERVIEW (FABRIC IQ · FOUNDRY IQ · GITHUB VS CLAUDE)
     # =========================================================================
     s14 = prs.slides.add_slide(prs.slide_layouts[6])
-    set_slide_bg(s14)
-    add_rect(s14, 0, 0, 13.333, 0.08, C_CORAL, rounded=False)
-    add_pill(s14, 0.55, 0.30, 3.6, 0.32, "HANDS-ON LABS · TAKE IT FURTHER", C_CORAL, C_WHITE, font_size=10)
-    add_textbox(s14, 0.55, 0.72, 12.2, 0.55, "Your Lab Kit Is Live — Let’s Build Together", font_size=28, color=C_CREAM, bold=True, font_name=FONT_HEAD)
+    set_white_bg(s14)
+    add_rect(s14, 0, 0, 13.333, 0.07, C_BLUE, rounded=False)
+    add_textbox(s14, 0.55, 0.26, 9.0, 0.28, "LIVE DEEP DIVES & HANDS-ON HACKATHON  ·  ALL 3 STREAMS", font_size=10, color=C_BLUE, bold=True, font_name=FONT_TITLE)
+    add_textbox(s14, 0.55, 0.52, 12.2, 0.55, "Three Hands-On Streams — Pick One or Build All Three", font_size=26, color=C_TEXT, bold=True, font_name=FONT_TITLE)
 
-    # Closing provocation
-    add_rect(s14, 0.55, 1.42, 12.23, 1.15, C_CORAL_BG, border_color=C_CORAL, border_pt=2.0)
-    add_textbox(
-        s14, 0.80, 1.52, 11.75, 0.95,
-        "CLOSING QUESTION FOR THE ROOM:  “Which ONE real pharmaceutical IT workflow (Manufacturing, Cold-Chain QA, IT Ops, or Security) should we take from hackathon to a governed production pilot in the next 60 days?”",
-        font_size=15.5, color=C_WHITE, bold=True, font_name=FONT_HEAD, anchor=MSO_ANCHOR.MIDDLE
-    )
-
-    # 3 Launch Step Cards
-    step1_body = (
-        "1. Scan the QR code below (or click the link in Presenter View)\n"
-        "2. Sign in with GitHub to join the workshop org & activate Copilot\n"
-        "3. Open Codespaces or VS Code Agent Mode"
-        if golden_ticket_url
-        else "1. Download VS Code & sign in to GitHub\n2. Open your facilitator's Golden Ticket link to activate GitHub Copilot\n3. Enable Copilot Chat in Agent Mode\n\nGuide: onboarding/01-vscode-and-copilot-setup.md"
-    )
-    launch_cards = [
-        ("STEP 1 · COPILOT LICENSE", "Redeem GitHub Golden Ticket", step1_body),
-        ("STEP 2 · CLONE & SIGN IN", "Open Hackathon Tenant", "Repo:\ngithub.com/threadkeeper/ai-immersion-session\n\nTenant: contosopharma.onmicrosoft.com\nUsers: hackuser01 .. hackuser10 (cards provided)\nWorkspaces: ws-pharma-01..10-fabric-iq"),
-        ("STEP 3 · PICK YOUR STREAM", "Fabric IQ · Foundry IQ · Copilot", "• Stream A: stream-a-fabric-iq/\n  Lakehouse → Eventhouse → Ontology → Data & Ops Agents\n• Stream B: stream-b-foundry-iq/\n  SOP Index → Foundry IQ KB → Multi-Agent → Guardrails\n• Stream C: stream-c-copilot-vs-claude/\n  MCPs + Skills (Neon vs Opus) → 5-Slide Deck & Fabric App"),
+    streams = [
+        (
+            "STREAM A · 10:30 (45m)",
+            "Microsoft Fabric IQ",
+            C_TEAL,
+            lead_speaker,
+            "fabric_data_agent.png",
+            [
+                "Workspace, Lakehouse & Eventhouse",
+                "7-entity Ontology & 4-hop Graph GQL",
+                "Fabric Data Agent + Operations Agent",
+            ],
+        ),
+        (
+            "STREAM B · 12:40 (55m)",
+            "Microsoft Foundry IQ",
+            C_PURPLE,
+            lead_speaker,
+            "foundry_agent_service.png",
+            [
+                "Zero-key Foundry + AI Search SOP KB",
+                "Fabric IQ + Foundry IQ federation",
+                "Multi-Agent Supervisor + Red-Team Evals",
+            ],
+        ),
+        (
+            "STREAM C · 14:05 (55m)",
+            "GitHub Copilot vs Claude",
+            C_ORANGE,
+            f"{lead_speaker} & {co_speaker}",
+            "stream_c_overview.png",
+            [
+                "Copilot App & VS Code · Neon vs Opus",
+                "Work IQ, Draw.io, Learn & PPTX MCPs",
+                "5-Slide Team Deck + Fabric Excel App",
+            ],
+        ),
     ]
-    cw = 3.88
+
+    col_w = 3.88
     gap = 0.295
-    for idx, (k, h, b) in enumerate(launch_cards):
-        cx = 0.55 + idx * (cw + gap)
-        accent = [C_TEAL, C_AMBER, C_CORAL][idx]
-        add_rect(s14, cx, 2.85, cw, 3.85, C_CARD_DARK, border_color=accent, border_pt=1.5)
-        add_pill(s14, cx + 0.20, 3.05, 2.45, 0.30, k, accent, C_BG_DARK if idx < 2 else C_WHITE, font_size=9.5)
-        title_box = add_textbox(s14, cx + 0.20, 3.44, cw - 0.40, 0.36, h, font_size=14.5, color=C_CREAM, bold=True, font_name=FONT_HEAD)
+    for idx, (tag, head, acc, spk, img_file, b_list) in enumerate(streams):
+        cx = 0.55 + idx * (col_w + gap)
+        add_rect(s14, cx, 1.25, col_w, 5.58, C_WHITE, border_color=C_BORDER, border_pt=1.0, rounded=True)
+        add_rect(s14, cx, 1.25, col_w, 0.08, acc, rounded=False)
+        add_textbox(s14, cx + 0.18, 1.42, col_w - 0.36, 0.26, f"{tag}  ·  {spk}", 9.5, acc, True, FONT_TITLE)
+        add_textbox(s14, cx + 0.18, 1.68, col_w - 0.36, 0.38, head, 17, C_TEXT, True, FONT_TITLE)
+        add_fitted_image(s14, ASSETS_DIR / img_file, cx + 0.18, 2.15, col_w - 0.36, 2.18)
+        add_bullet_box(s14, cx + 0.16, 4.46, col_w - 0.32, 2.25, b_list, font_size=12.5)
+
+    add_footer(s14, 14, total_pages)
+    set_notes(s14, (
+        "THREE-STREAM OVERVIEW: Highlight that every attendee has full instructions and starter code for ALL THREE streams in the GitHub repo—plus "
+        f"{co_speaker}'s dedicated 55-minute Agentic Loop (Threadlight) deep dive at 11:45!"
+    ))
+
+    # =========================================================================
+    # SLIDE 15: HANDS-ON LAUNCH & GITHUB GOLDEN TICKET QR CODE
+    # =========================================================================
+    s15 = prs.slides.add_slide(prs.slide_layouts[6])
+    set_white_bg(s15)
+    add_rect(s15, 0, 0, 13.333, 0.07, C_BLUE, rounded=False)
+    add_textbox(s15, 0.55, 0.26, 9.0, 0.28, "HANDS-ON LABS  ·  GET STARTED", font_size=10, color=C_BLUE, bold=True, font_name=FONT_TITLE)
+    add_textbox(s15, 0.55, 0.52, 12.2, 0.55, "Your Workshop Kit Is Live — Let’s Build", font_size=26, color=C_TEXT, bold=True, font_name=FONT_TITLE)
+
+    # Closing question callout
+    add_rect(s15, 0.55, 1.18, 12.23, 0.96, C_BLUE_TINT, border_color=C_BORDER, border_pt=0.75)
+    add_rect(s15, 0.55, 1.18, 0.09, 0.96, C_BLUE, rounded=False)
+    add_textbox(
+        s15, 0.80, 1.26, 11.75, 0.80,
+        "Closing Question:  “Which ONE workflow should we take from today's immersion to a governed 60-day pilot?”",
+        font_size=16, color=C_TEXT, bold=True, font_name=FONT_TITLE, anchor=MSO_ANCHOR.MIDDLE
+    )
+
+    step_cards = [
+        (
+            "STEP 1 · COPILOT LICENSE",
+            "Redeem GitHub Golden Ticket",
+            C_BLUE,
+            [
+                "Scan QR code below (or open Presenter link)",
+                "Sign in with GitHub to activate Copilot",
+                "Open GitHub Copilot App or VS Code",
+            ] if golden_ticket_url else [
+                "Open your facilitator's Golden Ticket link",
+                "Activate your workshop Copilot license",
+                "Open GitHub Copilot App or VS Code",
+            ],
+        ),
+        (
+            "STEP 2 · REPO & TENANT",
+            "Clone & Sign In",
+            C_TEAL,
+            [
+                "Repo: github.com/threadkeeper/ai-immersion-session",
+                "Sign in via InPrivate to app.fabric.microsoft.com & ai.azure.com",
+                "Use your assigned attendee card credentials",
+            ],
+        ),
+        (
+            "STEP 3 · CHOOSE STREAM",
+            "Build Across A, B or C",
+            C_PURPLE,
+            [
+                "Stream A: stream-a-fabric-iq/ (Ontology & Agents)",
+                "Stream B: stream-b-foundry-iq/ (SOP KB & Multi-Agent)",
+                "Stream C: stream-c-copilot-vs-claude/ (5-Slide Deck & Fabric App)",
+            ],
+        ),
+    ]
+
+    for idx, (k, h, acc, blist) in enumerate(step_cards):
+        cx = 0.55 + idx * (col_w + gap)
+        add_rect(s15, cx, 2.38, col_w, 4.45, C_WHITE, border_color=C_BORDER, border_pt=1.0, rounded=True)
+        add_rect(s15, cx, 2.38, col_w, 0.07, acc, rounded=False)
+        add_textbox(s15, cx + 0.18, 2.56, col_w - 0.36, 0.26, k, 9.5, acc, True, FONT_TITLE)
+        h_box = add_textbox(s15, cx + 0.18, 2.84, col_w - 0.36, 0.38, h, 16, C_TEXT, True, FONT_TITLE)
         if idx == 0 and golden_ticket_url:
-            title_box.text_frame.paragraphs[0].runs[0].hyperlink.address = golden_ticket_url
-            add_textbox(s14, cx + 0.20, 3.82, cw - 0.40, 0.85, b, font_size=10, color=C_MUTED)
+            h_box.text_frame.paragraphs[0].runs[0].hyperlink.address = golden_ticket_url
+            add_bullet_box(s15, cx + 0.16, 3.28, col_w - 0.32, 1.55, blist, font_size=12)
             try:
                 import qrcode
-                qr = qrcode.QRCode(
-                    error_correction=qrcode.constants.ERROR_CORRECT_L,
-                    box_size=10,
-                    border=2,
-                )
+                qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_L, box_size=10, border=2)
                 qr.add_data(golden_ticket_url)
                 qr.make(fit=True)
-                img = qr.make_image(fill_color="#0B1F26", back_color="#FFFFFF")
+                img = qr.make_image(fill_color="#242424", back_color="#FFFFFF")
                 buf = io.BytesIO()
                 img.save(buf, format="PNG")
                 buf.seek(0)
-                s14.shapes.add_picture(buf, Inches(cx + 0.99), Inches(4.70), width=Inches(1.90), height=Inches(1.90))
+                s15.shapes.add_picture(buf, Inches(cx + 0.99), Inches(4.78), width=Inches(1.90), height=Inches(1.90))
             except ImportError:
-                add_textbox(s14, cx + 0.20, 5.20, cw - 0.40, 0.90, "(Install qrcode[pil] to auto-embed QR image)", font_size=9.5, color=C_AMBER)
+                add_textbox(s15, cx + 0.20, 5.20, col_w - 0.40, 0.50, "(Install qrcode[pil] for QR)", 10, C_MUTED)
         else:
-            add_textbox(s14, cx + 0.20, 3.96, cw - 0.40, 2.55, b, font_size=11.5, color=C_MUTED)
+            add_bullet_box(s15, cx + 0.16, 3.34, col_w - 0.32, 3.30, blist, font_size=13)
 
-    add_footer(s14, 14)
-    notes_extra = f"\n\nPRIVATE GOLDEN TICKET LINK (DO NOT SHARE PUBLICLY): {golden_ticket_url}" if golden_ticket_url else ""
-    set_notes(s14, (
-        "WRAP-UP & HACKATHON HANDOFF (5 min): Hand out the attendee credential cards (hackuser01..hackuser10) and display the GitHub Golden Ticket QR code / URL. "
-        "Capture the CTO & leadership team's top 1–2 candidate workflows for a 60-day Threadlight / Microsoft IQ pilot before closing the room!"
+    add_footer(s15, 15, total_pages)
+    notes_extra = f"\n\nPRIVATE GOLDEN TICKET LINK (DO NOT POST PUBLICLY): {golden_ticket_url}" if golden_ticket_url else ""
+    set_notes(s15, (
+        "WRAP-UP: Distribute attendee cards, display the QR code, and capture the top 1–2 workflows for a 60-day pilot."
         + notes_extra
     ))
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(output_path))
-    print(f"Generated {len(prs.slides)}-slide interactive deck -> {output_path}")
+    print(f"Generated {len(prs.slides)}-slide corporate Microsoft interactive deck -> {output_path}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Build interactive Contoso Pharma AI Immersion PowerPoint deck")
-    parser.add_argument("--golden-ticket-url", default="", help="Optional private GitHub Golden Ticket URL to embed with a QR code on Slide 14 (local gitignored PPTX only)")
+    parser = argparse.ArgumentParser(description="Build interactive corporate Microsoft AI Immersion PowerPoint deck")
+    parser.add_argument("--golden-ticket-url", default="", help="Optional private GitHub Golden Ticket URL (embedded with QR code on Slide 15; local gitignored PPTX only)")
+    parser.add_argument("--lead-speaker", default="Lead Facilitator", help="Primary speaker name for local facilitator deck")
+    parser.add_argument("--co-speaker", default="Co-Facilitator", help="Co-facilitator name for Agentic Loop / Threadlight & Stream C")
     parser.add_argument("--output", default=str(Path(__file__).resolve().parent / "Contoso-Pharma-AI-Immersion-Frontier-Session.pptx"))
     args = parser.parse_args()
-    build_presentation(Path(args.output), golden_ticket_url=args.golden_ticket_url)
+    build_presentation(
+        Path(args.output),
+        golden_ticket_url=args.golden_ticket_url,
+        lead_speaker=args.lead_speaker,
+        co_speaker=args.co_speaker,
+    )
