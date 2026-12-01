@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": {
+      "value": "swedencentral"
+    },
+    "resourcePrefix": {
+      "value": "pharma"
+    },
+    "deployFabricCapacity": {
+      "value": true
+    },
+    "fabricCapacitySku": {
+      "value": "F8"
+    },
+    "searchSku": {
+      "value": "standard"
+    },
+    "chatModelName": {
+      "value": "gpt-4.1"
+    },
+    "chatModelVersion": {
+      "value": "2025-04-14"
+    },
+    "chatModelCapacity": {
+      "value": 50
+    },
+    "embeddingModelName": {
+      "value": "text-embedding-3-large"
+    },
+    "embeddingModelVersion": {
+      "value": "1"
+    },
+    "embeddingModelCapacity": {
+      "value": 30
+    }
+  }
+}

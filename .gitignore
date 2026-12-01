@@ -1,0 +1,33 @@
+# Secrets, credentials, and environment files (NEVER commit!)
+.env
+.env.local
+.env.*
+!.env.sample
+*credentials*.csv
+*credentials*.txt
+*credentials*.json
+*credentials*.zip
+attendees-*.csv
+attendees-*.txt
+azure-credentials.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Logs & temp
+*.log
+tmp/
+temp/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json

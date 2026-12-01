@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+    xmlns:owl="http://www.w3.org/2002/07/owl#"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+    xmlns:contoso="http://contosopharma.example.org/ontology/pharma#">
+
+  <owl:Ontology rdf:about="http://contosopharma.example.org/ontology/pharma">
+    <rdfs:label>Contoso Pharma Supply Chain Ontology</rdfs:label>
+    <rdfs:comment>Synthetic pharmaceutical sterile manufacturing, cold-chain logistics, and hospital fulfillment ontology for the Contoso Pharma IT AI Immersion Session.</rdfs:comment>
+  </owl:Ontology>
+
+  <!-- Entity Types (Classes) -->
+  <owl:Class rdf:about="http://contosopharma.example.org/ontology/pharma#ManufacturingSite">
+    <rdfs:label>ManufacturingSite</rdfs:label>
+    <rdfs:comment>Sterile or oral pharmaceutical manufacturing plant (e.g., Harbor City, Bayview, Oakridge, Westbridge).</rdfs:comment>
+  </owl:Class>
+
+  <owl:Class rdf:about="http://contosopharma.example.org/ontology/pharma#Product">
+    <rdfs:label>Product</rdfs:label>
+    <rdfs:comment>Pharmaceutical SKU with therapeutic area, cold-chain temperature thresholds, and regulatory classification.</rdfs:comment>
+  </owl:Class>
+
+  <owl:Class rdf:about="http://contosopharma.example.org/ontology/pharma#ProductionBatch">
+    <rdfs:label>ProductionBatch</rdfs:label>
+    <rdfs:comment>Discrete GMP manufacturing batch with yield percentage, expiry date, and QA release status.</rdfs:comment>
+  </owl:Class>
+
+  <owl:Class rdf:about="http://contosopharma.example.org/ontology/pharma#DistributionHub">
+    <rdfs:label>DistributionHub</rdfs:label>
+    <rdfs:comment>Regional cold-chain distribution center routing pharmaceutical shipments.</rdfs:comment>
+  </owl:Class>
+
+  <owl:Class rdf:about="http://contosopharma.example.org/ontology/pharma#Shipment">
+    <rdfs:label>Shipment</rdfs:label>
+    <rdfs:comment>Cold-chain or ambient transit consignment carrying a production batch to a distribution hub, tracking maximum recorded temperature and excursion flags.</rdfs:comment>
+  </owl:Class>
+
+  <owl:Class rdf:about="http://contosopharma.example.org/ontology/pharma#HospitalCustomer">
+    <rdfs:label>HospitalCustomer</rdfs:label>
+    <rdfs:comment>Hospital group, public health facility, or pharmacy network receiving pharmaceutical deliveries under SLA.</rdfs:comment>
+  </owl:Class>
+
+  <owl:Class rdf:about="http://contosopharma.example.org/ontology/pharma#CustomerOrder">
+    <rdfs:label>CustomerOrder</rdfs:label>
+    <rdfs:comment>Customer replenishment or critical-care order linked to a product and fulfilled via a shipment.</rdfs:comment>
+  </owl:Class>
+
+  <!-- Object Properties (Relationships) -->
+  <owl:ObjectProperty rdf:about="http://contosopharma.example.org/ontology/pharma#manufactured_at">
+    <rdfs:label>manufactured_at</rdfs:label>
+    <rdfs:domain rdf:resource="http://contosopharma.example.org/ontology/pharma#ProductionBatch"/>
+    <rdfs:range rdf:resource="http://contosopharma.example.org/ontology/pharma#ManufacturingSite"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="http://contosopharma.example.org/ontology/pharma#batch_of_product">
+    <rdfs:label>batch_of_product</rdfs:label>
+    <rdfs:domain rdf:resource="http://contosopharma.example.org/ontology/pharma#ProductionBatch"/>
+    <rdfs:range rdf:resource="http://contosopharma.example.org/ontology/pharma#Product"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="http://contosopharma.example.org/ontology/pharma#shipped_in">
+    <rdfs:label>shipped_in</rdfs:label>
+    <rdfs:domain rdf:resource="http://contosopharma.example.org/ontology/pharma#ProductionBatch"/>
+    <rdfs:range rdf:resource="http://contosopharma.example.org/ontology/pharma#Shipment"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="http://contosopharma.example.org/ontology/pharma#routed_through">
+    <rdfs:label>routed_through</rdfs:label>
+    <rdfs:domain rdf:resource="http://contosopharma.example.org/ontology/pharma#Shipment"/>
+    <rdfs:range rdf:resource="http://contosopharma.example.org/ontology/pharma#DistributionHub"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="http://contosopharma.example.org/ontology/pharma#fulfilled_by">
+    <rdfs:label>fulfilled_by</rdfs:label>
+    <rdfs:domain rdf:resource="http://contosopharma.example.org/ontology/pharma#CustomerOrder"/>
+    <rdfs:range rdf:resource="http://contosopharma.example.org/ontology/pharma#Shipment"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="http://contosopharma.example.org/ontology/pharma#ordered_by">
+    <rdfs:label>ordered_by</rdfs:label>
+    <rdfs:domain rdf:resource="http://contosopharma.example.org/ontology/pharma#CustomerOrder"/>
+    <rdfs:range rdf:resource="http://contosopharma.example.org/ontology/pharma#HospitalCustomer"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="http://contosopharma.example.org/ontology/pharma#order_for_product">
+    <rdfs:label>order_for_product</rdfs:label>
+    <rdfs:domain rdf:resource="http://contosopharma.example.org/ontology/pharma#CustomerOrder"/>
+    <rdfs:range rdf:resource="http://contosopharma.example.org/ontology/pharma#Product"/>
+  </owl:ObjectProperty>
+
+</rdf:RDF>

@@ -1,0 +1,78 @@
+# Contoso Pharma IT — AI Immersion Session & Hands-On Hackathon
+
+> **Interactive Executive Conversation & Technical Deep Dive**  
+> **Format:** 2-Hour Live Immersion (Part A: Frontier Conversation · Part B: Live Deep Dive) + Self-Paced Full-Day Hackathon Companion Labs
+
+Welcome to the **Contoso Pharma IT AI Immersion Session** repository. This repository contains everything you need for both the live interactive discussion and the hands-on build across **Microsoft Fabric IQ** and **Microsoft Foundry IQ**, running on our dedicated hackathon tenant (`contosopharma.onmicrosoft.com`).
+
+---
+
+## 🎯 Session Philosophy: Zero Passive Slides
+
+The measure of success for this session is **not** how many slides we click through—it is how many tough questions we debate as a leadership and engineering team.
+
+Every topic in **Part A** opens with a **provocative question** (several with no single right answer) grounded in what is happening *right now*:
+- **CrowdStrike CEO George Kurtz's "Break or Breach" reality** (Nov 2026): AI-driven vulnerability discovery drove a 300% surge in CVEs and collapsed traditional 30-day patch windows into hours.
+- **Microsoft's Frontier Architecture**: How the four **Microsoft IQ** layers (`Work IQ`, `Fabric IQ`, `Foundry IQ`, `Web IQ`) combine with **Autopilot**, **Agent 365 Business Analytics**, **Project Perception**, **GitHub Copilot Fusion & Review Agent**, **Azure SRE Agent**, and **Threadlight / Agentic Loop**.
+
+---
+
+## 🗓️ Agenda (2-Hour Core Immersion + Extended Hackathon)
+
+| Block | Time | Focus | Materials |
+|---|---|---|---|
+| **Part A.1** | `00:00 – 00:25` | **The Break-or-Breach Era & The Microsoft IQ Layer** (4 interactive slides: Work IQ, Fabric IQ, Foundry IQ, Web IQ) | [Presentations](./presentations/README.md) |
+| **Part A.2** | `00:25 – 00:55` | **What the Microsoft Frontier Looks Like Right Now** (6 interactive slides: Autopilot, Agent 365 Business Analytics, Project Perception, Copilot Fusion & Review Agent, SRE Agent, Threadlight / Agentic Loop) | [Presentations](./presentations/README.md) |
+| **Part B.1** | `00:55 – 01:25` | **Live Deep Dive — Stream A: Microsoft Fabric IQ** (Workspace → Lakehouse + Eventhouse → Pharma Supply Chain Ontology → Graph GQL → Fabric Data Agent → Operations Agent) | [Stream A: Fabric IQ](./stream-a-fabric-iq/README.md) |
+| **Part B.2** | `01:25 – 01:55` | **Live Deep Dive — Stream B: Microsoft Foundry IQ** (Foundry Project → Azure AI Search Knowledge Base on Pharma SOPs → Fabric Federation → Multi-Agent Supervisor + Specialists → Guardrails & Evals) | [Stream B: Foundry IQ](./stream-b-foundry-iq/README.md) |
+| **Wrap-up** | `01:55 – 02:00` | **Q&A, Hackathon Kickoff & GitHub Golden Ticket Activation** | [Onboarding](./onboarding/01-vscode-and-copilot-setup.md) |
+
+---
+
+## 🚀 Attendee Quickstart (Follow Along on the Hackathon Tenant)
+
+Complete these two short setup guides before starting either hands-on stream:
+
+1. **[Step 1: VS Code, GitHub Account & GitHub Golden Ticket (Copilot License)](./onboarding/01-vscode-and-copilot-setup.md)**  
+   Install VS Code, redeem your **GitHub Golden Ticket** to activate GitHub Copilot, clone this repository, and open Copilot Chat in Agent Mode.
+2. **[Step 2: Hackathon Tenant Sign-In & Portal Access](./onboarding/02-hackathon-tenant-access.md)**  
+   Sign in with your assigned attendee account (`hackuser01@contosopharma.onmicrosoft.com` through `hackuser10@contosopharma.onmicrosoft.com`) to access Microsoft Fabric and Microsoft Foundry.
+
+---
+
+## 🧪 Choose Your Hands-On Stream
+
+Both streams use an original **Contoso Pharma Manufacturing & Cold-Chain Supply Chain** scenario (Harbor City & Bayview sterile manufacturing sites, cold-chain shipments, hospital/pharmacy inventory, NHRA/EMA GMP deviations, and SOP compliance).
+
+### Stream A — [Microsoft Fabric IQ](./stream-a-fabric-iq/README.md)
+*Unify structured & streaming operational data into a business ontology, graph database, Data Agent, and real-time Operations Agent.*
+
+| Exercise | Guide | What You Build |
+|---|---|---|
+| **Ex 1** | [Workspace & Lakehouse](./stream-a-fabric-iq/labs/01-workspace-and-lakehouse.md) | Provision your Fabric workspace, create a schema-enabled Lakehouse, and generate the Contoso Pharma operational dataset |
+| **Ex 2** | [Eventhouse & Real-Time Telemetry](./stream-a-fabric-iq/labs/02-eventhouse-and-realtime.md) | Create an Eventhouse KQL database and stream cold-chain temperature & batch yield telemetry |
+| **Ex 3** | [Fabric IQ Ontology & Graph](./stream-a-fabric-iq/labs/03-ontology-and-graph.md) | Deploy the 7-entity, 8-relationship Contoso Pharma Ontology via REST API notebook and run multi-hop GQL queries |
+| **Ex 4** | [Fabric Data Agent](./stream-a-fabric-iq/labs/04-fabric-data-agent.md) | Ground a Fabric Data Agent on your Ontology with curated AI Instructions and validate natural-language reasoning |
+| **Ex 5** | [Operations Agent](./stream-a-fabric-iq/labs/05-operations-agent.md) | Configure a real-time Operations Agent to detect cold-chain excursions and alert Microsoft Teams |
+
+### Stream B — [Microsoft Foundry IQ](./stream-b-foundry-iq/README.md)
+*Ground multi-agent AI reasoning in governed enterprise SOPs, regulatory documents, and federated Fabric operational data.*
+
+| Exercise | Guide | What You Build |
+|---|---|---|
+| **Ex 1** | [Foundry Foundation & Models](./stream-b-foundry-iq/labs/01-foundry-foundation.md) | Connect to the shared Microsoft Foundry Project, verify `gpt-4.1` and `text-embedding-3-large` deployments, and test Entra ID auth |
+| **Ex 2** | [Foundry IQ Knowledge Base](./stream-b-foundry-iq/labs/02-foundry-iq-knowledge-base.md) | Upload & index Contoso Pharma SOPs in Azure AI Search, create an Agentic Knowledge Base, and connect Fabric operational data |
+| **Ex 3** | [Multi-Agent Orchestration](./stream-b-foundry-iq/labs/03-multi-agent-orchestration.md) | Run a Supervisor Agent coordinating Cold-Chain, GMP Quality, and Supply Allocation specialists with full citation traces |
+| **Ex 4** | [Observability, Evals & Guardrails](./stream-b-foundry-iq/labs/04-observability-and-guardrails.md) | Validate groundedness, prompt-injection shields, and auditability for regulated pharma AI |
+
+---
+
+## 🏗️ Facilitator Resources
+
+- **[Presentations & Speaker Guide](./presentations/README.md)** — Interactive PowerPoint deck (`Contoso-Pharma-AI-Immersion-Frontier-Session.pptx`) + reproducible generator script (`build_deck.py`)
+- **[Infrastructure & Provisioning Scripts](./infra/README.md)** — Bicep templates + PowerShell scripts to provision 10 attendee accounts, shared Azure AI Foundry / AI Search / Storage resources, Fabric workspaces, and post-event cleanup
+- **[Facilitator Checklist (`ToDo.md`)](./ToDo.md)** — Pre-flight checklist to prepare your workshop environment and room logistics
+
+---
+
+*Built for the Contoso Pharma IT AI Immersion Session. All datasets, policies, and batch records in this repository are 100% synthetic training data created exclusively for educational workshop demonstrations.*
