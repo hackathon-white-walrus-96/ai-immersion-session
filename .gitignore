@@ -22,6 +22,10 @@ env/
 .pytest_cache/
 .ipynb_checkpoints/
 
+# Presentation decks (kept local so private Golden Ticket links/QR codes are never pushed publicly)
+*.pptx
+presentations/*.pptx
+
 # Logs & temp
 *.log
 tmp/

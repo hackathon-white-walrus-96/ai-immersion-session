@@ -1,5 +1,5 @@
 """
-Generates the interactive PowerPoint deck for the Contoso Pharma IT AI Immersion Session:
+Generates the interactive PowerPoint deck for the Contoso Pharma AI Immersion Session:
     presentations/Contoso-Pharma-AI-Immersion-Frontier-Session.pptx
 
 Design principles (per CTO brief):
@@ -13,11 +13,16 @@ Design principles (per CTO brief):
     * Section 2: Microsoft Frontier Right Now (6 slides — strictly 1 per topic)
     * Part B Live Demo Bridge + GitHub Golden Ticket Launch (2 slides)
 - Rich Facilitator Speaker Notes embedded on every slide.
+- Generated *.pptx files are gitignored so private Golden Ticket links and QR codes
+  passed via --golden-ticket-url stay strictly on the facilitator's local machine.
 
 Run:
     uv run --with python-pptx python presentations/build_deck.py
+    uv run --with python-pptx --with "qrcode[pil]" python presentations/build_deck.py --golden-ticket-url "https://..."
 """
 
+import argparse
+import io
 from pathlib import Path
 from pptx import Presentation
 from pptx.util import Inches, Pt
@@ -194,7 +199,7 @@ def add_discussion_slide(
     return slide
 
 
-def build_presentation(output_path: Path):
+def build_presentation(output_path: Path, golden_ticket_url: str = ""):
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
@@ -711,8 +716,15 @@ def build_presentation(output_path: Path):
     )
 
     # 3 Launch Step Cards
+    step1_body = (
+        f"1. Scan QR or open Golden Ticket link:\n{golden_ticket_url}\n"
+        "2. Sign in to GitHub & activate Copilot\n"
+        "3. Open Codespaces or VS Code Agent Mode"
+        if golden_ticket_url
+        else "1. Download VS Code & sign in to GitHub\n2. Open your facilitator's Golden Ticket link to activate GitHub Copilot\n3. Enable Copilot Chat in Agent Mode\n\nGuide: onboarding/01-vscode-and-copilot-setup.md"
+    )
     launch_cards = [
-        ("STEP 1 · COPILOT LICENSE", "Redeem GitHub Golden Ticket", "1. Download VS Code & sign in to GitHub\n2. Open your facilitator's Golden Ticket link to activate GitHub Copilot\n3. Enable Copilot Chat in Agent Mode\n\nGuide: onboarding/01-vscode-and-copilot-setup.md"),
+        ("STEP 1 · COPILOT LICENSE", "Redeem GitHub Golden Ticket", step1_body),
         ("STEP 2 · CLONE & SIGN IN", "Open Hackathon Tenant", "Repo:\ngithub.com/threadkeeper/ai-immersion-session\n\nTenant: contosopharma.onmicrosoft.com\nUsers: hackuser01 .. hackuser10 (cards provided)\nWorkspaces: ws-pharma-01..10-fabric-iq"),
         ("STEP 3 · PICK YOUR STREAM", "Build Fabric IQ or Foundry IQ", "• Stream A: stream-a-fabric-iq/\n  Workspace → Lakehouse → Eventhouse → Ontology → Data & Ops Agents\n• Stream B: stream-b-foundry-iq/\n  SOP Index → Foundry IQ KB → Multi-Agent → Guardrails & Evals"),
     ]
@@ -724,7 +736,22 @@ def build_presentation(output_path: Path):
         add_rect(s14, cx, 2.85, cw, 3.85, C_CARD_DARK, border_color=accent, border_pt=1.5)
         add_pill(s14, cx + 0.20, 3.05, 2.45, 0.30, k, accent, C_BG_DARK if idx < 2 else C_WHITE, font_size=9.5)
         add_textbox(s14, cx + 0.20, 3.48, cw - 0.40, 0.40, h, font_size=15, color=C_CREAM, bold=True, font_name=FONT_HEAD)
-        add_textbox(s14, cx + 0.20, 3.96, cw - 0.40, 2.55, b, font_size=11.5, color=C_MUTED)
+        if idx == 0 and golden_ticket_url:
+            add_textbox(s14, cx + 0.20, 3.92, cw - 0.40, 1.35, b, font_size=10.5, color=C_MUTED)
+            try:
+                import qrcode
+                qr = qrcode.QRCode(box_size=8, border=2)
+                qr.add_data(golden_ticket_url)
+                qr.make(fit=True)
+                img = qr.make_image(fill_color="#0B1F26", back_color="#FFFFFF")
+                buf = io.BytesIO()
+                img.save(buf, format="PNG")
+                buf.seek(0)
+                s14.shapes.add_picture(buf, Inches(cx + 1.24), Inches(5.18), width=Inches(1.40), height=Inches(1.40))
+            except ImportError:
+                add_textbox(s14, cx + 0.20, 5.40, cw - 0.40, 0.90, "(Install qrcode[pil] to auto-embed QR image)", font_size=9.5, color=C_AMBER)
+        else:
+            add_textbox(s14, cx + 0.20, 3.96, cw - 0.40, 2.55, b, font_size=11.5, color=C_MUTED)
 
     add_footer(s14, 14)
     set_notes(s14, (
@@ -738,5 +765,8 @@ def build_presentation(output_path: Path):
 
 
 if __name__ == "__main__":
-    out = Path(__file__).resolve().parent / "Contoso-Pharma-AI-Immersion-Frontier-Session.pptx"
-    build_presentation(out)
+    parser = argparse.ArgumentParser(description="Build interactive Contoso Pharma AI Immersion PowerPoint deck")
+    parser.add_argument("--golden-ticket-url", default="", help="Optional private GitHub Golden Ticket URL to embed with a QR code on Slide 14 (local gitignored PPTX only)")
+    parser.add_argument("--output", default=str(Path(__file__).resolve().parent / "Contoso-Pharma-AI-Immersion-Frontier-Session.pptx"))
+    args = parser.parse_args()
+    build_presentation(Path(args.output), golden_ticket_url=args.golden_ticket_url)

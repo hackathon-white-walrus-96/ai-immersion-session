@@ -4,8 +4,18 @@ This folder contains the interactive executive slide deck and its reproducible P
 
 ## Files
 
-- **[`Contoso-Pharma-AI-Immersion-Frontier-Session.pptx`](./Contoso-Pharma-AI-Immersion-Frontier-Session.pptx)** — 14-slide 16:9 widescreen interactive presentation with built-in **Facilitator Speaker Notes** on every slide.
-- **[`build_deck.py`](./build_deck.py)** — Reproducible `python-pptx` script so you can tweak copy, swap stats, or re-render the deck in 2 seconds (`uv run --with python-pptx python presentations/build_deck.py`).
+- **[`build_deck.py`](./build_deck.py)** — Reproducible `python-pptx` generator for the 14-slide 16:9 widescreen interactive presentation with built-in **Facilitator Speaker Notes** on every slide.
+- **`Contoso-Pharma-AI-Immersion-Frontier-Session.pptx`** *(gitignored)* — Generated locally so facilitators can safely embed a private GitHub Golden Ticket URL and QR code on Slide 14 without ever exposing invitation links in the public repository.
+
+### Generate Locally
+
+```powershell
+# Clean template deck (no invitation link)
+uv run --with python-pptx python presentations/build_deck.py
+
+# Facilitator deck with private Golden Ticket link + auto-generated QR code on Slide 14 (stays local & gitignored!)
+uv run --with python-pptx --with "qrcode[pil]" python presentations/build_deck.py --golden-ticket-url "https://YOUR-PRIVATE-GOLDEN-TICKET-LINK"
+```
 
 ---
 
